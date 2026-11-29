@@ -17,7 +17,7 @@
     --line:#E6E5E0;
     --line-strong:#1E1E19;
     --blue:#1E1E19;
-    --water:#C8DBE5;
+    --water:#DDEBF2;
     --unit:6px;
     --col:308px;
     --row-h:44px;
@@ -775,9 +775,10 @@ map.getPane('labelsPane').style.pointerEvents = 'none';
 // Ortnamn och landsgränser ritas från OpenFreeMaps fria kartdata med en egen, avskalad stil.
 // Om det inte går (ingen WebGL eller tjänsten svarar inte) används Esris ortnamn i stället.
 const labelsOverlay = L.layerGroup();
-const LABEL_INK = '#1E1E19', LABEL_HALO = '#FFFFFF';
-const WATER_COLOR = '#C8DBE5';   // havets färg ovanpå satellitbilden
-const LABEL_LAYER_IDS = ['grans-land', 'namn-by', 'namn-stad', 'namn-storstad', 'namn-land'];
+const LABEL_HALO = '#FFFFFF';
+const WATER_COLOR = '#DDEBF2';   // havet: ljust och klart
+const LABEL_LAYER_IDS = ['grans-land', 'namn-hav', 'namn-by', 'namn-stad', 'namn-storstad',
+  'namn-region-1', 'namn-region-2', 'namn-region-3', 'namn-region-4', 'namn-land'];
 let glMapLayer = null;
 function esriLabelsFallback() {
   labelsOverlay.clearLayers();
@@ -789,68 +790,115 @@ function hasWebGL() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }
   catch (e) { return false; }
 }
-function buildLabelStyle(base) {
+
+// Namnpunkter för vinregionerna: mitten av regionens största del
+function regionLabelPoints() {
+  const ringArea = (r) => { let s = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) s += (r[j][0] + r[i][0]) * (r[j][1] - r[i][1]); return Math.abs(s / 2); };
+  const ringCenter = (r) => { let x = 0, y = 0, A = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const f = r[j][0] * r[i][1] - r[i][0] * r[j][1]; x += (r[j][0] + r[i][0]) * f; y += (r[j][1] + r[i][1]) * f; A += f; } return A ? [x / (3 * A), y / (3 * A)] : r[0]; };
+  const features = [];
+  (REGIONS.features || []).forEach(f => {
+    const g = f.geometry; if (!g || !f.properties || !f.properties.name) return;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    let best = null, bestA = 0;
+    polys.forEach(p => { const A = ringArea(p[0]); if (A > bestA) { bestA = A; best = p[0]; } });
+    if (!best) return;
+    features.push({ type: 'Feature', geometry: { type: 'Point', coordinates: ringCenter(best) },
+      properties: { name: f.properties.name, area: f.properties.area || 0 } });
+  });
+  return { type: 'FeatureCollection', features };
+}
+
+// Kartans text och hav. Typografi enligt kartografisk tradition:
+// länder = glesa versaler, vinregioner = tätare versaler, städer = vanliga bokstäver, hav = kursiv.
+// Allt i 13 px; nivåerna skiljs åt med versaler, bokstavsavstånd och styrka.
+function buildLabelStyle(base, fonts) {
   const srcId = base.sources.openmaptiles ? 'openmaptiles' : Object.keys(base.sources)[0];
-  const fonts = new Set();
-  (base.layers || []).forEach(l => { const f = l.layout && l.layout['text-font']; if (Array.isArray(f)) f.forEach(x => { if (typeof x === 'string') fonts.add(x); }); });
-  const all = [...fonts];
-  const regular = all.find(f => /Regular/.test(f)) || all[0] || 'Noto Sans Regular';
-  const bold = all.find(f => /Bold/.test(f) && !/Italic/.test(f)) || regular;
+  const regular = fonts.regular, italic = fonts.italic;
   const name = ['coalesce', ['get', 'name:sv'], ['get', 'name:latin'], ['get', 'name']];
-  const halo = { 'text-color': LABEL_INK, 'text-halo-color': LABEL_HALO, 'text-halo-width': 1.4, 'text-halo-blur': 0.3 };
+  const softShadow = { 'text-halo-color': 'rgba(0,0,0,0.38)', 'text-halo-width': 1.2, 'text-halo-blur': 1.6 };
   const place = (cls) => ['==', ['get', 'class'], cls];
+  const regionLayer = (id, minzoom, minArea, maxArea) => ({
+    id, type: 'symbol', source: 'vinregioner', minzoom, maxzoom: 12,
+    filter: ['all', ['>=', ['get', 'area'], minArea], ['<', ['get', 'area'], maxArea]],
+    layout: { 'text-field': ['get', 'name'], 'text-font': [regular], 'text-size': 13, 'text-transform': 'uppercase',
+              'text-letter-spacing': 0.12, 'text-max-width': 10, 'symbol-sort-key': ['-', ['get', 'area']], 'text-padding': 4 },
+    paint: Object.assign({ 'text-color': '#FFFFFF', 'text-opacity': 0.88 }, softShadow)
+  });
   return {
     version: 8,
-    sources: { [srcId]: base.sources[srcId],
+    sources: {
+      [srcId]: base.sources[srcId],
       satellit: { type: 'raster', tileSize: 256, maxzoom: 19,
-        tiles: ['https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
-    glyphs: base.glyphs,
+        tiles: ['https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] },
+      vinregioner: { type: 'geojson', data: regionLabelPoints() }
+    },
+    glyphs: fonts.glyphs,
     layers: [
-      // Satellitbilden ritas här (inte i Leaflet), så att den och havet alltid rör sig i takt.
-      // Utzoomat: lite dämpade färger. Inzoomat: mer och mer som den riktiga bilden.
-      { id: 'satellit', type: 'raster', source: 'satellit', paint: {
-          'raster-saturation': ['interpolate', ['linear'], ['zoom'], 3, -0.35, 8, -0.18, 13, 0],
-          'raster-contrast': ['interpolate', ['linear'], ['zoom'], 3, -0.15, 8, -0.08, 13, 0],
-          'raster-fade-duration': 0 } },
-      // Allt vatten i en jämn färg, så att havsdjupet i satellitbilden inte syns
+      // Satellitbilden i full färg, ritad här så att den och havet alltid rör sig i takt
+      { id: 'satellit', type: 'raster', source: 'satellit', paint: { 'raster-fade-duration': 0 } },
+      // Allt vatten i en jämn, ljus färg
       { id: 'vatten', type: 'fill', source: srcId, 'source-layer': 'water', paint: { 'fill-color': WATER_COLOR, 'fill-antialias': true } },
       { id: 'grans-land', type: 'line', source: srcId, 'source-layer': 'boundary',
         filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]],
-        paint: { 'line-color': LABEL_HALO, 'line-opacity': 0.55,
-                 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.5, 6, 0.9, 10, 1.4] } },
-      { id: 'namn-by', type: 'symbol', source: srcId, 'source-layer': 'place', minzoom: 10,
+        paint: { 'line-color': LABEL_HALO, 'line-opacity': 0.5,
+                 'line-width': ['interpolate', ['linear'], ['zoom'], 2, 0.5, 6, 0.8, 10, 1.2] } },
+      // Hav: kursiv, dov blå, utan skugga
+      { id: 'namn-hav', type: 'symbol', source: srcId, 'source-layer': 'water_name', maxzoom: 9,
+        filter: ['in', ['get', 'class'], ['literal', ['ocean', 'sea', 'bay', 'strait']]],
+        layout: { 'text-field': name, 'text-font': [italic], 'text-size': 13, 'text-letter-spacing': 0.02, 'text-max-width': 8 },
+        paint: { 'text-color': '#6A8798' } },
+      // Städer: vanliga bokstäver, först när man zoomat in
+      { id: 'namn-by', type: 'symbol', source: srcId, 'source-layer': 'place', minzoom: 11,
         filter: ['in', ['get', 'class'], ['literal', ['village', 'hamlet']]],
-        layout: { 'text-field': name, 'text-font': [regular], 'symbol-sort-key': ['get', 'rank'],
-                  'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10.5, 14, 12.5] },
-        paint: halo },
-      { id: 'namn-stad', type: 'symbol', source: srcId, 'source-layer': 'place', minzoom: 7,
+        layout: { 'text-field': name, 'text-font': [regular], 'text-size': 13, 'symbol-sort-key': ['get', 'rank'] },
+        paint: Object.assign({ 'text-color': '#FFFFFF', 'text-opacity': 0.9 }, softShadow) },
+      { id: 'namn-stad', type: 'symbol', source: srcId, 'source-layer': 'place', minzoom: 9,
         filter: place('town'),
-        layout: { 'text-field': name, 'text-font': [regular], 'symbol-sort-key': ['get', 'rank'],
-                  'text-size': ['interpolate', ['linear'], ['zoom'], 7, 10.5, 12, 13] },
-        paint: halo },
-      { id: 'namn-storstad', type: 'symbol', source: srcId, 'source-layer': 'place', minzoom: 3,
+        layout: { 'text-field': name, 'text-font': [regular], 'text-size': 13, 'symbol-sort-key': ['get', 'rank'] },
+        paint: Object.assign({ 'text-color': '#FFFFFF', 'text-opacity': 0.9 }, softShadow) },
+      { id: 'namn-storstad', type: 'symbol', source: srcId, 'source-layer': 'place', minzoom: 7,
         filter: place('city'),
-        layout: { 'text-field': name, 'text-font': [regular], 'symbol-sort-key': ['get', 'rank'],
-                  'text-size': ['interpolate', ['linear'], ['zoom'], 3, 10.5, 8, 13, 12, 16] },
-        paint: halo },
-      { id: 'namn-land', type: 'symbol', source: srcId, 'source-layer': 'place', maxzoom: 7,
+        layout: { 'text-field': name, 'text-font': [regular], 'text-size': 13, 'symbol-sort-key': ['get', 'rank'] },
+        paint: Object.assign({ 'text-color': '#FFFFFF', 'text-opacity': 0.9 }, softShadow) },
+      // Vinregioner: större regioner tidigare, mindre när man zoomar in
+      regionLayer('namn-region-1', 5.5, 1, 1e9),
+      regionLayer('namn-region-2', 7, 0.1, 1),
+      regionLayer('namn-region-3', 8.5, 0.01, 0.1),
+      regionLayer('namn-region-4', 10, 0, 0.01),
+      // Länder: glesa versaler, bara utzoomat
+      { id: 'namn-land', type: 'symbol', source: srcId, 'source-layer': 'place', maxzoom: 6,
         filter: place('country'),
-        layout: { 'text-field': name, 'text-font': [bold], 'text-transform': 'uppercase',
-                  'text-letter-spacing': 0.14, 'text-max-width': 8, 'symbol-sort-key': ['get', 'rank'],
-                  'text-size': ['interpolate', ['linear'], ['zoom'], 2, 9.5, 6, 12.5] },
-        paint: { 'text-color': LABEL_INK, 'text-opacity': 0.85, 'text-halo-color': LABEL_HALO, 'text-halo-width': 1.6, 'text-halo-blur': 0.3 } }
+        layout: { 'text-field': name, 'text-font': [regular], 'text-size': 13, 'text-transform': 'uppercase',
+                  'text-letter-spacing': 0.3, 'text-max-width': 12, 'symbol-sort-key': ['get', 'rank'] },
+        paint: Object.assign({ 'text-color': '#FFFFFF' }, softShadow) }
     ]
   };
 }
+
+// Sidans eget typsnitt för kartan (Arimo, fritt och nästan identiskt med Helvetica/Arial) ligger i mappen fonts/.
+// Finns den inte används OpenFreeMaps typsnitt i stället.
+const OWN_GLYPHS = new URL('fonts/{fontstack}/{range}.pbf', location.href).href.replace('%7Bfontstack%7D', '{fontstack}').replace('%7Brange%7D', '{range}');
+function pickFonts(base) {
+  return fetch(new URL('fonts/arimo-regular/0-255.pbf', location.href).href, { method: 'GET' })
+    .then(r => { if (!r.ok) throw 0; return { glyphs: OWN_GLYPHS, regular: 'arimo-regular', italic: 'arimo-italic' }; })
+    .catch(() => {
+      const fonts = new Set();
+      (base.layers || []).forEach(l => { const f = l.layout && l.layout['text-font']; if (Array.isArray(f)) f.forEach(x => { if (typeof x === 'string') fonts.add(x); }); });
+      const all = [...fonts];
+      return { glyphs: base.glyphs, regular: all.find(f => /Regular/.test(f)) || 'Noto Sans Regular', italic: all.find(f => /Italic/.test(f)) || all.find(f => /Regular/.test(f)) || 'Noto Sans Regular' };
+    });
+}
+
 function initLabelsOverlay() {
   const gl = window.maplibregl;
   const make = (L && L.maplibreGL) || (window.MaplibreGLLeaflet && window.MaplibreGLLeaflet.maplibreGL);
   if (!gl || !make || !hasWebGL()) { esriLabelsFallback(); return; }
   fetch('https://tiles.openfreemap.org/styles/positron')
     .then(r => { if (!r.ok) throw new Error('OpenFreeMap svarade ' + r.status); return r.json(); })
-    .then(base => {
+    .then(base => pickFonts(base).then(fonts => [base, fonts]))
+    .then(([base, fonts]) => {
       const glLayer = make({
-        style: buildLabelStyle(base), pane: 'labelsPane', interactive: false, renderWorldCopies: true,
+        style: buildLabelStyle(base, fonts), pane: 'labelsPane', interactive: false, renderWorldCopies: true,
         attributionControl: { customAttribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, &copy; <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }
       });
       // Lagret ligger alltid kvar (för havets skull). "Gränser & namn" döljer bara texterna och gränserna.
@@ -1129,7 +1177,6 @@ const regionsLayer = L.geoJSON(REGIONS, {
     const name = feature.properties.name || '';
     const country = feature.properties.country || '';
     const category = feature.properties.category || '';
-    layer.bindTooltip(name, { permanent: true, direction: 'center', className: 'region-label', opacity: 0 });
     layer.bindPopup(
       '<div class="region-popup"><div class="rp-name">' + escapeHtml(name) + '</div>' +
       '<div class="rp-meta">' + escapeHtml(country) + (category ? ' \u00b7 ' + escapeHtml(category) : '') + '</div></div>',
