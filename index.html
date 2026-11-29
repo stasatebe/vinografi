@@ -353,6 +353,18 @@
   .wine-entry-badge{color:var(--ink);border-color:var(--ink);}
   .wine-entry-sale{background:var(--ink);}
   #map,.map-wrap{background:var(--water);}
+  /* Producentpanelen: ett huvud utan linjer inuti, sedan vinerna */
+  .wine-topbar{position:absolute;top:0;right:0;z-index:2;height:auto;border:none;background:none;padding:18px var(--pad) 0 0;}
+  .wine-topbar > span{display:none;}
+  .wine-topbar .panel-close{font-size:var(--fs);color:var(--ink);}
+  .prod-head{padding:18px calc(var(--pad) + 28px) 16px var(--pad);border-bottom:1px solid var(--line-strong);}
+  .prod-name{font-size:var(--fs-brand);line-height:1.2;}
+  .prod-meta{color:var(--ink-soft);margin-top:8px;}
+  .prod-meta a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+  .wine-entry{border-top:none;border-bottom:1px solid var(--line);}
+  .wine-entry:hover{background:none;}
+  .wine-entry:hover .wine-entry-title{text-decoration:underline;text-underline-offset:3px;}
+  .wine-entry-title{white-space:normal;overflow:visible;}
   /* Rytm: varje rad är 44 px. Pris, Årgång och Rabatt är två rader (rubrik + reglage) = 88 px. */
   :root{--sub-h:44px;}
   .group-start{margin-top:0;}
@@ -574,7 +586,7 @@
       </div>
 
       <div class="side-panel" id="wineCard">
-        <div class="panel-topbar"><span>Vald producent</span><button class="panel-close" id="wineClose">Stäng ✕</button></div>
+        <div class="panel-topbar wine-topbar"><span>Vald producent</span><button class="panel-close" id="wineClose" aria-label="Stäng">✕</button></div>
         <div id="wineCardBody"></div>
       </div>
 
@@ -789,9 +801,17 @@ function buildLabelStyle(base) {
   const place = (cls) => ['==', ['get', 'class'], cls];
   return {
     version: 8,
-    sources: { [srcId]: base.sources[srcId] },
+    sources: { [srcId]: base.sources[srcId],
+      satellit: { type: 'raster', tileSize: 256, maxzoom: 19,
+        tiles: ['https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'] } },
     glyphs: base.glyphs,
     layers: [
+      // Satellitbilden ritas här (inte i Leaflet), så att den och havet alltid rör sig i takt.
+      // Utzoomat: lite dämpade färger. Inzoomat: mer och mer som den riktiga bilden.
+      { id: 'satellit', type: 'raster', source: 'satellit', paint: {
+          'raster-saturation': ['interpolate', ['linear'], ['zoom'], 3, -0.35, 8, -0.18, 13, 0],
+          'raster-contrast': ['interpolate', ['linear'], ['zoom'], 3, -0.15, 8, -0.08, 13, 0],
+          'raster-fade-duration': 0 } },
       // Allt vatten i en jämn färg, så att havsdjupet i satellitbilden inte syns
       { id: 'vatten', type: 'fill', source: srcId, 'source-layer': 'water', paint: { 'fill-color': WATER_COLOR, 'fill-antialias': true } },
       { id: 'grans-land', type: 'line', source: srcId, 'source-layer': 'boundary',
@@ -831,12 +851,13 @@ function initLabelsOverlay() {
     .then(base => {
       const glLayer = make({
         style: buildLabelStyle(base), pane: 'labelsPane', interactive: false, renderWorldCopies: true,
-        attributionControl: { customAttribution: '&copy; <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }
+        attributionControl: { customAttribution: 'Imagery &copy; Esri, Maxar, Earthstar Geographics, &copy; <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }
       });
       // Lagret ligger alltid kvar (för havets skull). "Gränser & namn" döljer bara texterna och gränserna.
       glMapLayer = glLayer;
       labelsOverlay.clearLayers();
       glLayer.addTo(map);
+      if (map.hasLayer(satelliteLayer)) map.removeLayer(satelliteLayer);   // Leaflets satellitbild behövs inte längre
       const gm = glLayer.getMaplibreMap();
       if (gm.isStyleLoaded()) applyLabelsOverlay(); else gm.once('load', applyLabelsOverlay);
     })
@@ -872,7 +893,7 @@ function applyLabelsOverlay() {
 function setLayer(key) {
   Object.values(LAYERS).forEach(l => { if (map.hasLayer(l)) map.removeLayer(l); });
   if (map.hasLayer(satTint)) map.removeLayer(satTint);
-  LAYERS[key].addTo(map);
+  if (!(key === 'satellit' && glMapLayer)) LAYERS[key].addTo(map);   // reserv om MapLibre inte fungerar
 
   activeLayerKey = key;
   applyLabelsOverlay();
@@ -963,14 +984,15 @@ function wineEntry(w) {
   const salePctText = showSale ? (exactSalePct(w) < 1 ? '&lt;1' : Math.round(exactSalePct(w))) : '';
   const saleBadge = showSale ? '<span class="wine-entry-sale">\u2013' + salePctText + '%</span>' : '';
   const reducedBadge = showSale && isRecentlyReduced(w) ? '<span class="wine-entry-reduced">Nys\u00e4nkt</span>' : '';
-  const outBadge = w.slut ? '<span class="wine-entry-out">Tillf\u00e4lligt slut</span>' : '';
   const link = w.varunr && w.namn ? `https://www.systembolaget.se/produkt/vin/${slugify(w.namn)}-${w.varunr}/` : null;
   const meta = [];
+  if (w.druvor) meta.push(w.druvor);
   meta.push(w.argang || 'Ingen \u00e5rg\u00e5ng');
   if (showSale) { meta.push(w.extrapris.old + '\u2192' + w.extrapris.new + ' kr'); }
   else if (w.pris) { meta.push(w.pris + ' kr'); }
   if (w.sortiment) meta.push(w.sortiment);
   if (ANALYS_MODE === 'forsaljning' && w.liter != null) meta.push(fmtNum(w.liter) + ' l s\u00e5lt ' + (DATA_INFO.forsaljningsar || ''));
+  if (w.slut) meta.push('Tillf\u00e4lligt slut');
   const SHOW_PRODUCT_IMAGES = false; // see chat: Systembolaget's API terms reserve product images as their IP
   const thumb = (SHOW_PRODUCT_IMAGES && w.image)
     ? '<img class="wine-thumb" src="' + escapeHtml(w.image) + '_400.png" loading="lazy" alt="" onerror="this.style.display=\'none\'">'
@@ -980,26 +1002,25 @@ function wineEntry(w) {
   let html = '<' + tag + ' class="wine-entry' + (showSale ? ' has-sale' : '') + (w.slut ? ' is-out' : '') + '"' + linkAttrs + '>';
   html += thumb;
   html += '<div class="wine-entry-body">';
-  html += '<div class="wine-entry-top"><span class="wine-entry-title">' + escapeHtml(w.namn) + badge + reducedBadge + saleBadge + outBadge + '</span>' + (link ? '<span class="wine-entry-arrow">' + ARROW_SVG + '</span>' : '') + '</div>';
+  html += '<div class="wine-entry-top"><span class="wine-entry-title">' + escapeHtml(w.namn) + badge + reducedBadge + saleBadge + '</span></div>';
   if (w.namn2) html += '<div class="wine-entry-sub">' + escapeHtml(w.namn2) + '</div>';
-  if (w.druvor) html += '<div class="wine-entry-grapes">' + escapeHtml(w.druvor) + '</div>';
-  html += '<div class="wine-entry-meta">' + escapeHtml(meta.join(' \u00b7 ')) + '</div>';
+  // Bryt inte mitt i "149 kr" eller "Tillfälligt sortiment" (druvlistan får brytas)
+  const metaHtml = meta.map((m, i) => (i === 0 && w.druvor) ? escapeHtml(m) : escapeHtml(String(m)).replace(/ /g, '\u00a0')).join(' \u00b7 ');
+  html += '<div class="wine-entry-meta">' + metaHtml + '</div>';
   html += '</div></' + tag + '>';
   return html;
 }
 
 function producerHtml(p) {
   const matching = (p.wines || []).filter(wineMatchesFilters);
-  let html = '<div class="info-label">' + escapeHtml(p.country) + '</div>';
-  html += '<div class="info-title-row">' + escapeHtml(p.name) + '</div>';
+  // Ett block: namn, sedan en grå rad med land, antal viner och gatuvy
   const streetViewUrl = 'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=' + p.lat + ',' + p.lon;
-  html += '<div class="info-link-row"><a href="' + streetViewUrl + '" target="_blank" rel="noopener"><span>Se p\u00e5 gatuniv\u00e5</span><span class="arrow">' + ARROW_SVG + '</span></a></div>';
-  if (matching.length < p.wine_count) {
-    html += '<div class="info-row"><span class="l">Visar ' + matching.length + ' av ' + p.wine_count + ' viner</span>' +
-      '<button class="clear-filters" onclick="clearFilters()">Rensa filter</button></div>';
-  } else {
-    html += '<div class="info-row"><span class="l">Antal viner</span><span class="v">' + p.wine_count + '</span></div>';
-  }
+  const antal = matching.length < p.wine_count
+    ? matching.length + ' av ' + p.wine_count + ' viner'
+    : p.wine_count + (p.wine_count === 1 ? ' vin' : ' viner');
+  let html = '<div class="prod-head"><div class="prod-name">' + escapeHtml(p.name) + '</div>' +
+    '<div class="prod-meta">' + escapeHtml(p.country) + ' \u00b7 ' + antal + ' \u00b7 ' +
+    '<a href="' + streetViewUrl + '" target="_blank" rel="noopener">Gatuvy \u2197</a></div></div>';
   matching.forEach(w => { html += wineEntry(w); });
   return html;
 }
