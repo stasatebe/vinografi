@@ -361,6 +361,7 @@
   .prod-name{font-size:var(--fs-brand);line-height:1.2;}
   .prod-meta{color:var(--ink-soft);margin-top:8px;}
   .prod-meta a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+  .prod-meta a svg{display:inline-block !important;vertical-align:0;margin-left:4px;}
   .wine-entry{border-top:none;border-bottom:1px solid var(--line);}
   .wine-entry:hover{background:none;}
   .wine-entry:hover .wine-entry-title{text-decoration:underline;text-underline-offset:3px;}
@@ -978,8 +979,13 @@ function lerpColor(hex1, hex2, t) {
   const c = c1.map((v, i) => Math.round(v + (c2[i] - v) * t));
   return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
 }
+// På telefonen är prickarna mindre utzoomat (annars flyter de ihop), och växer till full storlek när man zoomar in.
+function mobileDotRadius() {
+  const z = (typeof map !== 'undefined' && map.getZoom) ? map.getZoom() : 4;
+  return Math.max(2.5, Math.min(6, 2.5 + (z - 4) * 0.9));
+}
 function markerStyle(p) {
-  const base = IS_MOBILE ? 6 : 4;
+  const base = IS_MOBILE ? mobileDotRadius() : 4;
   let fillColor = '#1E1E19';
   // Ring och färg utgår bara från de viner som syns med valda filter
   const vis = p ? (p.wines || []).filter(wineMatchesFilters) : [];
@@ -1009,7 +1015,7 @@ function selectedMarkerStyle(p) {
   if (ANALYS_UNLOCKED && ANALYS_MODE === 'forsaljning' && p) {
     return Object.assign(markerStyle(p), { fillColor: '#B5476B', fillOpacity: 0.85, color: '#B5476B' });
   }
-  return { radius: IS_MOBILE ? 9 : 7, weight: 0, opacity: 1, fillColor: '#B5476B', fillOpacity: 1 };
+  return { radius: IS_MOBILE ? mobileDotRadius() + 3 : 7, weight: 0, opacity: 1, fillColor: '#B5476B', fillOpacity: 1 };
 }
 function deselectMarker() {
   if (selectedMarker && selectedProducer) selectedMarker.setStyle(markerStyle(selectedProducer));
@@ -1068,7 +1074,7 @@ function producerHtml(p) {
     : p.wine_count + (p.wine_count === 1 ? ' vin' : ' viner');
   let html = '<div class="prod-head"><div class="prod-name">' + escapeHtml(p.name) + '</div>' +
     '<div class="prod-meta">' + escapeHtml(p.country) + ' \u00b7 ' + antal + ' \u00b7 ' +
-    '<a href="' + streetViewUrl + '" target="_blank" rel="noopener">Gatuvy \u2197</a></div></div>';
+    '<a href="' + streetViewUrl + '" target="_blank" rel="noopener">Gatuvy' + ARROW_SVG + '</a></div></div>';
   matching.forEach(w => { html += wineEntry(w); });
   return html;
 }
@@ -1195,6 +1201,10 @@ function updateRegionLabels() {
   });
 }
 map.on('zoomend', updateRegionLabels);
+// Telefon: uppdatera prickarnas storlek efter zoomen
+if (IS_MOBILE) map.on('zoomend', () => {
+  markerByName.forEach((m, p) => { m.setStyle(p === selectedProducer ? selectedMarkerStyle(p) : markerStyle(p)); });
+});
 
 // ---------------- FACET BUILDING ----------------
 function countBy(fn) {
