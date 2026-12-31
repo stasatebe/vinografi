@@ -910,7 +910,8 @@ document.getElementById('lageRow').addEventListener('click',e=>{const b=e.target
 
 // ---------- panorera, zooma, peka ----------
 const pek=new Map();let flyttat=false,nyp=0;
-kart.addEventListener('pointerdown',e=>{kart.setPointerCapture(e.pointerId);pek.set(e.pointerId,[e.clientX,e.clientY]);flyttat=false;kart.classList.add('drag');if(pek.size===2){const[a,b]=[...pek.values()];nyp=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+const musPos=e=>{const r=kart.getBoundingClientRect();MUS=[e.clientX-r.left,e.clientY-r.top]};
+kart.addEventListener('pointerdown',e=>{musPos(e);kart.setPointerCapture(e.pointerId);pek.set(e.pointerId,[e.clientX,e.clientY]);flyttat=false;kart.classList.add('drag');if(pek.size===2){const[a,b]=[...pek.values()];nyp=Math.hypot(a[0]-b[0],a[1]-b[1])}});
 kart.addEventListener('pointermove',e=>{const r=kart.getBoundingClientRect();MUS=[e.clientX-r.left,e.clientY-r.top];
  if(!pek.has(e.pointerId)){hover=träff(MUS[0],MUS[1]);rita();return}
  const p=pek.get(e.pointerId),dx=e.clientX-p[0],dy=e.clientY-p[1];
@@ -918,7 +919,7 @@ kart.addEventListener('pointermove',e=>{const r=kart.getBoundingClientRect();MUS
  pek.set(e.pointerId,[e.clientX,e.clientY]);
  if(pek.size===2){const[a,b]=[...pek.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(nyp)zoom(d/nyp,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);nyp=d;flyttat=true}
  rita()});
-kart.addEventListener('pointerup',e=>{if(pek.size===1&&!flyttat){const i=träff(MUS[0],MUS[1]);if(i>=0&&i!==val)välj(i,false);else if(val>=0)avmarkera()}pek.delete(e.pointerId);if(!pek.size)kart.classList.remove('drag');nyp=0});
+kart.addEventListener('pointerup',e=>{if(pek.size===1&&!flyttat){musPos(e);const i=träff(MUS[0],MUS[1]);if(i>=0&&i!==val)välj(i,false);else if(val>=0)avmarkera()}pek.delete(e.pointerId);if(!pek.size)kart.classList.remove('drag');nyp=0});
 kart.addEventListener('pointercancel',e=>pek.delete(e.pointerId));
 kart.addEventListener('pointerleave',()=>{if(hover>=0){hover=-1;rita()}});
 kart.addEventListener('wheel',e=>{e.preventDefault();const r=kart.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);rita()},{passive:false});
