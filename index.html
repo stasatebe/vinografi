@@ -544,7 +544,7 @@
           <div class="section-label"><span class="sl-text">Visa som</span></div>
           <div class="layer-row" id="kartvalRow">
             <button class="analys-pill active">Världskarta</button>
-            <a class="analys-pill" href="/smaklandskap/">Smaklandskap</a>
+            <a class="analys-pill" id="tillSmak" href="/smaklandskap/">Smaklandskap</a>
           </div>
           <div class="layer-row" id="analysModeRow">
             <button class="analys-pill active" data-mode="producenter">Producenter</button>
@@ -1030,6 +1030,12 @@ function selectedMarkerStyle(p) {
 function deselectMarker() {
   if (selectedMarker && selectedProducer) selectedMarker.setStyle(markerStyle(selectedProducer));
   selectedMarker = null; selectedProducer = null;
+  updateSmakLink();
+}
+// Smaklandskapet öppnar samma producent: /smaklandskap/?p=Producentnamn
+function updateSmakLink() {
+  const a = document.getElementById('tillSmak');
+  if (a) a.href = '/smaklandskap/' + (selectedProducer ? '?p=' + encodeURIComponent(selectedProducer.name) : '');
 }
 // Prickarna ritas på en canvas med "tolerance": ett tryck räknas som träff även en bit utanför pricken.
 const markerRenderer = L.canvas({ padding: 0.5, tolerance: IS_MOBILE ? 14 : 4 });
@@ -1135,6 +1141,7 @@ function selectProducer(p, marker) {
   track('Producent: ' + p.name);
   deselectMarker();
   selectedMarker = marker; selectedProducer = p;
+  updateSmakLink();
   marker.setStyle(selectedMarkerStyle(p));
   marker.bringToFront();
   document.getElementById('wineCardBody').innerHTML = producerHtml(p);
@@ -1988,6 +1995,18 @@ document.getElementById('extraToggle').querySelectorAll('.seg-opt').forEach(opt 
 
 rebuildFacets();
 render();
+
+// Kommer man från smaklandskapet med en vald producent (?p=namn) markeras den här också
+(function () {
+  const namn = new URLSearchParams(location.search).get('p');
+  if (!namn) return;
+  history.replaceState(null, '', location.pathname);
+  const p = PRODUCERS.find(x => x.name === namn);
+  const marker = p && markerByName.get(p);
+  if (!marker) return;
+  map.setView([p.lat, p.lon], Math.max(map.getZoom(), 13));
+  selectProducer(p, marker);
+})();
 
 </script>
 </body>
