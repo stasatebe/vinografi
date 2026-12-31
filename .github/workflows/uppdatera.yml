@@ -37,11 +37,32 @@ jobs:
           LOCATIONIQ_API_KEY: ${{ secrets.LOCATIONIQ_API_KEY }}
         run: python scripts/uppdatera.py
 
-      - name: Spara ändringar i repot (register, googla-lista)
+      - name: Besökarnas beskrivningar (varje natt)
+        run: python smaklandskap/pipeline/besokare.py smaklandskap/besokare.xlsx _site/smaklandskap/besokare.json
+
+      - name: Ska kartan byggas? (den 1:a i månaden eller manuellt)
+        id: dag
+        run: |
+          if [ "$(date +%d)" = "01" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "bygg=ja" >> $GITHUB_OUTPUT; fi
+
+      - uses: actions/setup-python@v5
+        if: steps.dag.outputs.bygg == 'ja'
+        with:
+          python-version: '3.13'
+
+      - name: Smaklandskapets karta
+        if: steps.dag.outputs.bygg == 'ja'
+        run: |
+          pip install -r smaklandskap/pipeline/requirements.txt
+          cd smaklandskap
+          sh pipeline/kor.sh "$(ls ../master/*.xlsx | tail -1)" "$(date +%F)" ../_site/data.js || echo "Bygget misslyckades, förra kartan ligger kvar"
+          cp landskap.json ../_site/smaklandskap/
+
+      - name: Spara ändringar i repot (register, googla-lista, smaklandskap)
         run: |
           git config user.name "vinografi-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add -A data
+          git add -A data smaklandskap/landskap.json
           if git diff --cached --quiet; then
             echo "Inga ändringar att spara."
           else
