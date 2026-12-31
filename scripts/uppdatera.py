@@ -328,7 +328,16 @@ def bygg_sajt(js):
     if os.path.exists(SITE):
         shutil.rmtree(SITE)
     hoppa_over = {'.git', '.github', 'data', 'scripts', 'master', '_site', 'README.md', 'data.js'}
-    shutil.copytree(ROT, SITE, ignore=lambda d, namn: [n for n in namn if d == ROT and n in hoppa_over])
+    # I smaklandskap/ publiceras bara sidan och dess datafiler, inte arbetsfilerna.
+    smak = os.path.join(ROT, 'smaklandskap')
+    smak_hoppa_over = {'pipeline', 'besokare.xlsx'}
+    def hoppa(d, namn):
+        if d == ROT:
+            return [n for n in namn if n in hoppa_over]
+        if os.path.abspath(d) == os.path.abspath(smak):
+            return [n for n in namn if n in smak_hoppa_over or n.endswith('.md')]
+        return []
+    shutil.copytree(ROT, SITE, ignore=hoppa)
     with open(os.path.join(SITE, 'data.js'), 'w', encoding='utf-8') as f:
         f.write(js)
 
