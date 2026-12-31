@@ -1021,13 +1021,24 @@ function markerStyle(p) {
   }
   return { radius: base, weight: 0, opacity: 1, fillColor, fillOpacity: 1 };
 }
+// Vald producent: pricken behåller sin färg och får en svart ring med vit kant, som en vald ruta i smaklandskapet.
 function selectedMarkerStyle(p) {
-  if (ANALYS_UNLOCKED && ANALYS_MODE === 'forsaljning' && p) {
-    return Object.assign(markerStyle(p), { fillColor: '#B5476B', fillOpacity: 0.85, color: '#B5476B' });
-  }
-  return { radius: IS_MOBILE ? mobileDotRadius() + 3 : 7, weight: 0, opacity: 1, fillColor: '#B5476B', fillOpacity: 1 };
+  const st = markerStyle(p);
+  if (ANALYS_UNLOCKED && ANALYS_MODE === 'forsaljning' && p) return st;
+  return Object.assign(st, { radius: st.radius + 1 });
+}
+let selRing = [];
+function hideSelRing() { selRing.forEach(l => map.removeLayer(l)); selRing = []; }
+function showSelRing(p) {
+  hideSelRing();
+  if (!p) return;
+  const st = selectedMarkerStyle(p);
+  const r = st.radius + (st.weight ? st.weight / 2 : 0) + 4;
+  const ring = (color, weight) => L.circleMarker([p.lat, p.lon], { renderer: markerRenderer, interactive: false, radius: r, weight, color, opacity: 1, fill: false }).addTo(map);
+  selRing = [ring('#FFFFFF', 6), ring('#1E1E19', 2.5)];
 }
 function deselectMarker() {
+  hideSelRing();
   if (selectedMarker && selectedProducer) selectedMarker.setStyle(markerStyle(selectedProducer));
   selectedMarker = null; selectedProducer = null;
   updateSmakLink();
@@ -1144,6 +1155,7 @@ function selectProducer(p, marker) {
   updateSmakLink();
   marker.setStyle(selectedMarkerStyle(p));
   marker.bringToFront();
+  showSelRing(p);
   document.getElementById('wineCardBody').innerHTML = producerHtml(p);
   document.getElementById('aboutCard').classList.remove('open');
   document.getElementById('wineCard').classList.add('open');
@@ -1221,6 +1233,7 @@ map.on('zoomend', updateRegionLabels);
 // Telefon: uppdatera prickarnas storlek efter zoomen
 if (IS_MOBILE) map.on('zoomend', () => {
   markerByName.forEach((m, p) => { m.setStyle(p === selectedProducer ? selectedMarkerStyle(p) : markerStyle(p)); });
+  if (selectedProducer) showSelRing(selectedProducer);
 });
 
 // ---------------- FACET BUILDING ----------------
