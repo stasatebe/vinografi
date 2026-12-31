@@ -678,14 +678,18 @@ function fmtNum(n) {
 }
 const ARROW_SVG = '<svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block"><path d="M2 8L8 2M8 2H3M8 2V7" stroke="currentColor" stroke-width="1.1"/></svg>';
 
-let latestReleaseDate = new Date(0);
-PRODUCERS.forEach(p => (p.wines || []).forEach(w => {
-  if (w.lanserad) { const d = new Date(w.lanserad); if (d > latestReleaseDate) latestReleaseDate = d; }
-}));
-const NEW_RELEASE_YEAR = latestReleaseDate.getFullYear();
-const NEW_RELEASE_MONTH = latestReleaseDate.getMonth(); // nyheter = månaden för den senaste lanseringen i datan
 const NYSANKT_DAGAR = 30;
 const DATA_DAG = new Date((typeof DATA_INFO !== 'undefined' && (DATA_INFO.uttag || DATA_INFO.skapad)) || Date.now());
+// Nyheter = månaden för den senaste lanseringen som redan har skett.
+// Viner med kommande lanseringsdatum (t.ex. nästa månads släpp som redan finns i Systembolagets data) räknas inte.
+let latestReleaseDate = new Date(0);
+PRODUCERS.forEach(p => (p.wines || []).forEach(w => {
+  if (!w.lanserad) return;
+  const d = new Date(w.lanserad);
+  if (d <= DATA_DAG && d > latestReleaseDate) latestReleaseDate = d;
+}));
+const NEW_RELEASE_YEAR = latestReleaseDate.getFullYear();
+const NEW_RELEASE_MONTH = latestReleaseDate.getMonth();
 function isRecentlyReduced(w) {
   if (!w.extrapris || !w.extrapris.sedan) return false;
   const d = new Date(w.extrapris.sedan);
