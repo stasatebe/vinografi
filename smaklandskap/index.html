@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vinografi Smaklandskap</title>
+<style>
+  :root{
+    --font:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    --bg:#FFFFFF;
+    --panel:#FFFFFF;
+    --hover:#F5F5F2;
+    --ink:#1E1E19;
+    --ink-soft:#8A887E;
+    --line:#E6E5E0;
+    --line-strong:#1E1E19;
+    --blue:#1E1E19;
+    --water:#DDEBF2;
+    --unit:6px;
+    --col:308px;
+    --row-h:44px;
+    --sub-h:40px;
+    --label-h:32px;
+    --fs:13px;
+    --fs-brand:22px;
+    --pad:24px;
+    --header-h:88px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased;font-size:var(--fs);line-height:1.5;overflow:hidden;-webkit-tap-highlight-color:transparent;}
+  a{-webkit-tap-highlight-color:transparent;}
+  button,input{font-family:inherit;}
+  .app{display:flex;flex-direction:column;height:100vh;height:100dvh;width:100%;}
+
+  header{display:grid;grid-template-columns:var(--col) 1fr auto;border-bottom:1px solid var(--line-strong);height:var(--header-h);flex:0 0 auto;}
+  .wordmark{display:flex;align-items:center;padding:0 calc(var(--unit)*5);font-size:28px;font-weight:600;letter-spacing:-0.01em;border-right:1px solid var(--line-strong);}
+  .header-right{display:flex;align-items:stretch;justify-content:flex-end;gap:calc(var(--unit)*3);padding:0 calc(var(--unit)*4);border-left:1px solid var(--line);white-space:nowrap;}
+
+  .header-search-wrap{position:relative;display:flex;align-items:center;padding:0 calc(var(--unit)*3);}
+  .header-search{width:100%;max-width:340px;border:1px solid var(--line-strong);background:var(--bg);font-family:inherit;font-size:var(--fs);color:var(--ink);padding:6px 10px;}
+  .header-search:focus{outline:none;border-color:var(--blue);}
+  .search-results{position:absolute;top:calc(100% + 4px);left:calc(var(--unit)*3);right:calc(var(--unit)*3);max-width:340px;background:var(--panel);border:1px solid var(--line-strong);z-index:1300;max-height:320px;overflow-y:auto;display:none;}
+  .search-results.open{display:block;}
+  .search-group-label{font-size:10.5px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-soft);padding:calc(var(--unit)*1) calc(var(--unit)*2) 2px;border-top:1px solid var(--line-strong);}
+  .search-group-label:first-child{border-top:none;}
+  .search-result{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--unit)*2);padding:calc(var(--unit)*1.25) calc(var(--unit)*2);border-top:1px solid var(--line);cursor:pointer;font-size:var(--fs);}
+  .search-result:first-child{border-top:none;}
+  .search-group-label + .search-result{border-top:none;}
+  .search-result:hover{background:var(--bg);}
+  .search-result .sr-label{color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .search-result .sr-type{color:var(--ink-soft);font-size:11px;flex-shrink:0;white-space:nowrap;}
+  .search-empty{padding:calc(var(--unit)*2);color:var(--ink-soft);font-size:12px;}
+
+  .search-toggle-m{display:none;}
+  .mobile-search-bar{display:none;}
+  .header-right .count{color:var(--ink-soft);}
+  .header-right .count b{color:var(--ink);font-weight:500;}
+  .header-right a{color:var(--ink-soft);text-decoration:none;border-bottom:1px solid var(--line);cursor:pointer;display:flex;align-items:center;height:100%;box-sizing:border-box;}
+  .header-right .count{display:flex;align-items:center;}
+  .header-right a:hover{color:var(--ink);border-color:var(--ink);}
+  .header-right-mobile{display:none;}
+
+  main{flex:1;min-height:0;position:relative;}
+
+  .sidebar-wrap{
+    position:absolute;top:0;left:0;bottom:0;width:var(--col);z-index:600;
+    border-right:1px solid var(--line-strong);display:flex;flex-direction:column;overflow-y:auto;
+    background:var(--bg);transform:translateX(0);transition:transform 0.22s ease;
+    scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent;
+    padding:calc(var(--unit)*2) calc(var(--unit)*2) calc(var(--unit)*2);
+  }
+  .sidebar-wrap::-webkit-scrollbar{width:6px;}
+  .sidebar-wrap::-webkit-scrollbar-thumb{background:var(--line-strong);}
+  .sidebar-wrap::-webkit-scrollbar-track{background:transparent;}
+  body.sidebar-closed .sidebar-wrap{transform:translateX(-100%);}
+  aside{display:block;flex:0 0 auto;border:1px solid var(--line-strong);background:var(--panel);}
+  #asideFilter{margin-bottom:calc(var(--unit)*4);}
+  .group-start{margin-top:calc(var(--unit)*2);}
+  .sheet-scroll{display:block;}
+  .mobile-tabbar{display:none;}
+
+  .section{border-top:1px solid var(--line-strong);}
+  .section:first-child{border-top:none;}
+  .section-label{height:var(--row-h);display:flex;align-items:center;justify-content:space-between;padding:0 calc(var(--unit)*4);font-weight:500;letter-spacing:0.06em;text-transform:uppercase;color:var(--ink-soft);}
+  .clear-filters{background:none;border:none;font-family:inherit;font-size:11px;letter-spacing:0.02em;text-transform:none;color:var(--ink-soft);cursor:pointer;padding:0;border-bottom:1px solid var(--line);}
+  .clear-filters:hover{color:var(--ink);border-color:var(--ink);}
+
+  .facet{border-top:1px solid var(--line);}
+  .facet:first-child{border-top:none;}
+  .facet-btn{width:100%;background:none;border:none;font-family:inherit;font-size:var(--fs);font-weight:500;color:var(--ink);display:flex;align-items:center;justify-content:space-between;height:var(--row-h);padding:0 calc(var(--unit)*4);cursor:pointer;text-align:left;}
+  .facet-btn:hover{background:var(--bg);}
+  .facet-btn .chev{color:var(--ink-soft);display:inline-block;transition:transform 0.15s ease;flex-shrink:0;}
+  .facet-btn .facet-title{flex-shrink:0;}
+  .facet-sel{flex:1;min-width:0;margin:0 calc(var(--unit)*2) 0 calc(var(--unit)*3);text-align:right;font-weight:400;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .facet-sel:empty{display:none;}
+  .facet.open .facet-btn .chev{transform:rotate(45deg);}
+  .facet-body{max-height:0;overflow:hidden;transition:max-height 0.2s ease;}
+  .facet.open .facet-body{max-height:340px;overflow-y:auto;}
+  .subrow{display:flex;align-items:center;gap:calc(var(--unit)*1.5);height:var(--sub-h);padding:0 calc(var(--unit)*4) 0 calc(var(--unit)*6);border-top:1px solid var(--line);color:var(--ink);cursor:pointer;flex-shrink:0;}
+  .subrow input{accent-color:var(--ink);}
+  .subrow span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .subrow .cnt{margin-left:auto;color:var(--ink-soft);flex-shrink:0;}
+  .sublink{display:flex;align-items:center;height:var(--sub-h);padding:0 calc(var(--unit)*4) 0 calc(var(--unit)*6);border-top:1px solid var(--line);color:var(--ink-soft);cursor:pointer;flex-shrink:0;}
+  .sublink:hover{color:var(--ink);}
+
+  .range-row{border-top:1px solid var(--line);padding:0 calc(var(--unit)*4);}
+  .range-row-head{display:flex;align-items:center;justify-content:space-between;height:var(--sub-h);}
+  .range-row-head .l{color:var(--ink);}
+  .range-row-head .rv{color:var(--ink-soft);font-variant-numeric:tabular-nums;}
+  .dual-range{position:relative;height:32px;cursor:pointer;touch-action:pan-y;}
+  .dr-track{position:absolute;left:0;right:0;height:1px;background:var(--line-strong);top:50%;}
+  .dr-fill{position:absolute;height:2px;background:var(--blue);top:50%;margin-top:-0.5px;}
+  #rabattFill{height:3px;background:linear-gradient(to right, #FFC1C1, #FF2E2E, #7A0000);}
+  #rabattMin::-webkit-slider-thumb, #rabattMax::-webkit-slider-thumb{background:#7A0000;box-shadow:0 0 0 1px #7A0000;}
+  #rabattMin::-moz-range-thumb, #rabattMax::-moz-range-thumb{background:#7A0000;box-shadow:0 0 0 1px #7A0000;}
+  .dr-input{position:absolute;left:0;right:0;width:100%;top:6px;margin:0;height:20px;-webkit-appearance:none;appearance:none;background:transparent;pointer-events:none;}
+  .dr-input::-webkit-slider-thumb{-webkit-appearance:none;pointer-events:auto;width:10px;height:10px;background:var(--ink);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--ink);cursor:pointer;margin-top:0;}
+  .dr-input::-moz-range-thumb{pointer-events:auto;width:10px;height:10px;background:var(--ink);border:2px solid var(--panel);box-shadow:0 0 0 1px var(--ink);cursor:pointer;border-radius:0;}
+  .dr-input::-webkit-slider-runnable-track{background:transparent;}
+  .dr-input::-moz-range-track{background:transparent;}
+
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;height:var(--row-h);padding:0 calc(var(--unit)*4);border-top:1px solid var(--line);}
+  .toggle-row-attached{border-top:none;height:calc(var(--row-h) - 8px);}
+  .toggle-row .l{color:var(--ink);}
+  .seg-toggle{display:flex;border:1px solid var(--line);height:22px;}
+  .seg-opt{background:none;border:none;font-family:inherit;font-size:10.5px;letter-spacing:0.04em;text-transform:uppercase;color:var(--ink-soft);padding:0 calc(var(--unit)*1.5);cursor:pointer;}
+  .seg-opt:first-child{border-right:1px solid var(--line);}
+  .seg-opt.active{background:var(--bg);color:var(--ink);font-weight:600;}
+
+  .layer-row{display:flex;align-items:center;gap:calc(var(--unit)*1.5);height:var(--row-h);padding:0 calc(var(--unit)*4);border-top:1px solid var(--line);flex-wrap:nowrap;overflow:hidden;}
+  .layer-pill{color:var(--ink-soft);cursor:pointer;padding-bottom:2px;border-bottom:1px solid transparent;background:none;border:none;font-family:inherit;font-size:11.5px;white-space:nowrap;flex:0 0 auto;}
+  .layer-pill.active{color:var(--ink);font-weight:500;border-bottom-color:var(--blue);}
+
+  .footer-stats{padding:0 calc(var(--unit)*4);}
+  .footer-stats .stat{display:flex;justify-content:space-between;align-items:center;height:var(--row-h);border-top:1px solid var(--line);}
+  .footer-stats .stat:first-child{border-top:none;}
+  .footer-stats .stat .l{color:var(--ink-soft);}
+  .footer-stats .stat .n{font-weight:500;font-variant-numeric:tabular-nums;}
+
+  .map-wrap{position:absolute;inset:0;overflow:hidden;background:var(--bg);}
+  #map{width:100%;height:100%;background:var(--bg);}
+
+  .map-zoom{position:absolute;bottom:calc(var(--unit)*2);right:calc(var(--unit)*2);display:flex;flex-direction:column;border:1px solid var(--line-strong);background:var(--panel);z-index:500;}
+  .map-zoom button{width:32px;height:32px;background:none;border:none;border-bottom:1px solid var(--line-strong);font-size:14px;color:var(--ink);cursor:pointer;font-family:inherit;}
+  .map-zoom button:last-child{border-bottom:none;}
+  .map-zoom button:hover{background:var(--bg);}
+
+  .filter-toggle{display:none;background:none;border:none;font-family:inherit;font-size:var(--fs);color:var(--ink-soft);cursor:pointer;padding:0;align-items:center;height:100%;box-sizing:border-box;border-bottom:1px solid var(--line);}
+  .filter-toggle.is-open{color:var(--ink);border-bottom-color:var(--ink);}
+  .filter-toggle:hover{color:var(--ink);border-color:var(--ink);}
+
+  .leaflet-bottom.leaflet-left{margin:0 0 16px calc(var(--col) + 16px)!important;}
+  body.sidebar-closed .leaflet-bottom.leaflet-left{margin-left:16px!important;}
+  .map-stats{position:absolute;left:calc(var(--col) + 16px);bottom:56px;z-index:500;background:var(--panel);border:1px solid var(--line-strong);padding:4px 8px;font-size:11px;color:var(--ink-soft);white-space:nowrap;}
+  .map-stats b{color:var(--ink);font-weight:500;}
+  body.sidebar-closed .map-stats{left:16px;}
+  .leaflet-control-scale{margin:0 0 6px!important;}
+  .leaflet-control-scale-line{background:var(--panel);border:1px solid var(--line-strong)!important;color:var(--ink-soft);font-family:var(--font);font-size:11px;border-top:none!important;padding:1px 5px;}
+  .zoom-readout{background:var(--panel);border:1px solid var(--line-strong);padding:2px 7px;font-size:11px;color:var(--ink-soft);}
+
+  .explore-bar{position:absolute;left:50%;bottom:calc(var(--unit)*3);transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:calc(var(--unit)*1.5);z-index:600;}
+  body.sidebar-closed .explore-bar{display:flex;}
+  .explore-caption{background:var(--panel);border:1px solid var(--line-strong);padding:calc(var(--unit)*1) calc(var(--unit)*2);color:var(--ink-soft);white-space:nowrap;}
+  .explore-caption b{color:var(--ink);font-weight:500;}
+  .explore-pills{background:var(--panel);border:1px solid var(--line-strong);display:flex;height:var(--row-h);}
+  .explore-pills .layer-pill{height:100%;display:flex;align-items:center;padding:0 calc(var(--unit)*2.5);border-right:1px solid var(--line);border-bottom:none;}
+  .explore-pills .layer-pill:last-child{border-right:none;}
+
+  .side-panel{position:absolute;top:0;right:0;bottom:0;width:var(--col);background:var(--panel);border-left:1px solid var(--line-strong);transform:translateX(100%);transition:transform 0.22s ease;display:flex;flex-direction:column;overflow-y:auto;z-index:700;}
+  .side-panel.open{transform:translateX(0);}
+  .panel-topbar{display:flex;align-items:center;justify-content:space-between;height:var(--row-h);padding:0 calc(var(--unit)*4);border-bottom:1px solid var(--line-strong);color:var(--ink-soft);flex:0 0 auto;}
+  .aside-topbar{display:none;}
+  .panel-close{background:none;border:none;font-size:var(--fs);color:var(--ink-soft);cursor:pointer;font-family:inherit;}
+  .panel-close:hover{color:var(--ink);}
+  .info-label{height:var(--label-h);display:flex;align-items:center;padding:0 calc(var(--unit)*4);color:var(--ink-soft);}
+  .info-title-row{min-height:var(--row-h);display:flex;align-items:center;padding:calc(var(--unit)*1) calc(var(--unit)*4);border-top:1px solid var(--line);font-weight:500;font-size:var(--fs-brand);line-height:1.3;}
+  .filter-note{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:calc(var(--unit)*1.5);padding:calc(var(--unit)*1.5) calc(var(--unit)*4);border-top:1px solid var(--line);background:var(--bg);color:var(--ink-soft);}
+  .filter-note b{color:var(--ink);font-weight:500;}
+  .filter-note .clear-filters{border-bottom:1px solid var(--line-strong);white-space:nowrap;}
+  .info-row{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--unit)*2);height:var(--row-h);padding:0 calc(var(--unit)*4);border-top:1px solid var(--line);}
+  .info-row .l{color:var(--ink-soft);flex-shrink:0;}
+  .info-row .v{font-weight:500;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .info-link-row{height:var(--row-h);border-top:1px solid var(--line);}
+  .info-link-row a{display:flex;align-items:center;justify-content:space-between;height:100%;padding:0 calc(var(--unit)*4);color:var(--ink);text-decoration:none;font-weight:500;}
+  .info-link-row a:hover,.info-link-row a:active{background:var(--bg);}
+  .info-link-row a .arrow{color:var(--ink-soft);font-weight:400;}
+  .contact-form{border-top:1px solid var(--line);}
+  .contact-form textarea,.contact-form input[type=email]{display:block;width:100%;box-sizing:border-box;border:none;border-bottom:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink);font:inherit;padding:calc(var(--unit)*3) 0;resize:vertical;outline:none;}
+  .contact-form textarea:focus,.contact-form input[type=email]:focus{background:var(--bg);}
+  .contact-form textarea::placeholder,.contact-form input::placeholder{color:var(--ink-soft);}
+  .contact-form .info-link-row{border-top:none;}
+  .contact-form button[type=submit]{display:flex;align-items:center;justify-content:space-between;width:100%;height:100%;padding:0;background:none;border:none;color:var(--ink);font:inherit;font-weight:500;cursor:pointer;}
+  .contact-form button[type=submit]:hover{background:var(--bg);}
+  .contact-form button[type=submit] .arrow{color:var(--ink-soft);}
+  .contact-status{color:var(--ink-soft);}
+  .contact-status:not(:empty){padding-bottom:calc(var(--unit)*3);}
+  .about-body{padding:calc(var(--unit)*3) calc(var(--unit)*4);}
+  .about-body h2{font-size:var(--fs-brand);font-weight:600;margin:0 0 calc(var(--unit)*2);}
+  .about-body p{margin:0 0 calc(var(--unit)*2.5);}
+  .about-body .cite{color:var(--ink-soft);font-size:12px;line-height:1.6;padding-top:calc(var(--unit)*2);border-top:1px solid var(--line);}
+
+  .wine-entry{
+    display:flex;align-items:flex-start;gap:calc(var(--unit)*1.5);
+    border-top:1px solid var(--line);padding:calc(var(--unit)*1.5) calc(var(--unit)*4);
+    text-decoration:none;color:inherit;cursor:pointer;
+  }
+  .wine-entry:hover{background:var(--bg);}
+  .wine-thumb{width:36px;height:36px;object-fit:contain;flex-shrink:0;background:var(--bg);border:1px solid var(--line);}
+  .wine-entry-body{flex:1;min-width:0;}
+  .wine-entry-top{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--unit)*1);}
+  .wine-entry-title{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .wine-entry-arrow{color:var(--ink-soft);flex-shrink:0;}
+  .wine-entry-sub{font-size:12px;color:var(--ink-soft);margin-top:1px;}
+  .wine-entry-grapes{font-size:12px;color:var(--ink-soft);margin-top:2px;line-height:1.4;}
+  .wine-entry-meta{font-size:12px;color:var(--ink-soft);margin-top:3px;}
+  .wine-entry-badge{font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:var(--blue);border:1px solid var(--blue);padding:1px 5px;margin-left:calc(var(--unit)*1);}
+  .analys-pill{color:var(--ink-soft);cursor:pointer;padding:0 0 2px;background:none;border:none;border-bottom:1px solid transparent;font-family:inherit;font-size:11.5px;white-space:nowrap;flex:0 0 auto;}
+  .analys-pill.active{color:var(--ink);font-weight:500;border-bottom-color:var(--ink);}
+  .analys-sub{display:none;}
+  body.analys-rutor .analys-sub{display:flex;}
+  .analys-legend{padding:calc(var(--unit)*3) calc(var(--unit)*4);border-top:1px solid var(--line);color:var(--ink-soft);font-size:11.5px;line-height:1.5;}
+  .analys-legend:empty{display:none;}
+  .analys-legend .lg-row{display:flex;align-items:center;gap:calc(var(--unit)*2);color:var(--ink);margin-top:4px;}
+  .analys-legend .lg-sw{width:12px;height:12px;flex:0 0 auto;}
+  .analys-legend .lg-n{margin-left:auto;color:var(--ink-soft);font-variant-numeric:tabular-nums;}
+  .analys-legend .lg-circles{display:flex;flex-wrap:wrap;align-items:flex-end;gap:calc(var(--unit)*3);margin-top:8px;color:var(--ink);}
+  .analys-legend .lg-circles span{white-space:nowrap;}
+  .analys-legend .lg-circles div{display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .grid-pop .leaflet-popup-content-wrapper{border-radius:0;box-shadow:none;border:1px solid var(--ink);background:var(--panel);}
+  .grid-pop .leaflet-popup-tip-container{display:none;}
+  .grid-pop .leaflet-popup-content{margin:10px 12px;font-family:inherit;font-size:12px;line-height:1.5;color:var(--ink);min-width:150px;}
+  .grid-pop .gp-head{color:var(--ink-soft);margin-bottom:4px;}
+  .grid-pop .gp-row{display:flex;align-items:center;gap:8px;}
+  .grid-pop .gp-row span:last-child{margin-left:auto;font-variant-numeric:tabular-nums;}
+  .wine-entry-reduced{font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:#C1121F;border:1px solid #C1121F;padding:1px 5px;margin-left:calc(var(--unit)*1);}
+  .wine-entry-sale{font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:var(--panel);background:var(--blue);padding:1px 5px;margin-left:calc(var(--unit)*1);}
+.wine-entry-out{font-size:10px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-soft);border:1px solid var(--ink-soft);padding:1px 5px;margin-left:calc(var(--unit)*1);}
+.wine-entry.is-out .wine-entry-body{opacity:0.6;}
+  .secret-toggle{display:none;}
+  .secret-prompt{display:none;position:fixed;inset:0;background:rgba(30,30,25,0.45);z-index:2000;align-items:center;justify-content:center;}
+  .secret-prompt.open{display:flex;}
+  .secret-prompt-box{background:var(--panel);border:1px solid var(--line-strong);padding:calc(var(--unit)*3);min-width:220px;}
+  .secret-prompt-label{font-size:11px;text-transform:uppercase;letter-spacing:0.04em;color:var(--ink-soft);margin-bottom:calc(var(--unit)*1.5);}
+  .secret-prompt input{width:100%;box-sizing:border-box;border:1px solid var(--line-strong);background:var(--bg);font-family:inherit;font-size:16px;padding:6px 10px;color:var(--ink);}
+  .secret-prompt input:focus{outline:none;border-color:var(--blue);}
+  body.secret-unlocked .secret-toggle{display:flex;}
+  .secret-range{display:none;}
+  body.secret-unlocked .secret-range{display:block;}
+
+  .mobile-only{display:none;}
+  .mobile-section{display:none;}
+  .row-link{display:flex;align-items:center;height:var(--row-h);padding:0 calc(var(--unit)*4);border-top:1px solid var(--line);color:var(--ink-soft);text-decoration:none;background:none;border:none;font-family:inherit;font-size:var(--fs);width:100%;text-align:left;cursor:pointer;}
+  .row-link:first-child{border-top:none;}
+  .row-link:hover{color:var(--ink);}
+
+  .leaflet-control-attribution{background:rgba(250,249,245,0.75)!important;color:var(--ink-soft)!important;font-family:var(--font)!important;font-size:10px!important;padding:1px 6px!important;box-shadow:none!important;}
+  .leaflet-control-attribution a{color:var(--ink-soft)!important;}
+
+  .region-label{background:none;border:none;box-shadow:none;font-family:var(--font);font-weight:500;font-size:11px;color:var(--ink);padding:0;-webkit-text-stroke:3px var(--bg);paint-order:stroke fill;transition:opacity .25s ease;pointer-events:none;}
+  .region-label::before{display:none;}
+  .region-popup .leaflet-popup-content-wrapper{border-radius:0;border:1px solid var(--line-strong);box-shadow:none;}
+  .region-popup .leaflet-popup-content{margin:calc(var(--unit)*1.5) calc(var(--unit)*2);font-family:var(--font);}
+  .region-popup .leaflet-popup-tip{display:none;}
+  .region-popup .rp-name{font-weight:500;font-size:var(--fs);margin:0 0 2px;}
+  .region-popup .rp-meta{font-size:12px;color:var(--ink-soft);}
+
+  @media (max-width: 900px){
+    :root{--col:auto;--header-h:56px;--fs-brand:17px;--row-h:40px;--sub-h:32px;--label-h:26px;}
+    header{grid-template-columns:auto 1fr auto;height:56px;}
+    .wordmark{border-right:none;padding:0 calc(var(--unit)*2.5);font-size:17px;}
+    .header-right{display:none;}
+    .header-search-wrap{display:none;}
+    .header-right-mobile{display:flex;align-items:center;gap:calc(var(--unit)*2);padding:0 calc(var(--unit)*2.5);font-size:11px;white-space:nowrap;}
+    .header-right-mobile a{color:var(--ink-soft);text-decoration:none;border-bottom:1px solid var(--line);}
+    .search-toggle-m{display:inline;background:none;border:none;font-family:inherit;font-size:11px;color:var(--ink-soft);border-bottom:1px solid var(--line);padding:0;cursor:pointer;}
+    .search-toggle-m.active{color:var(--ink);border-bottom-color:var(--ink);}
+
+    .mobile-search-bar{
+      display:block;position:fixed;left:0;right:0;top:56px;z-index:1250;
+      background:var(--panel);border-bottom:1px solid var(--line-strong);
+      padding:calc(var(--unit)*1.5);transform:translateY(-100vh);transition:transform 0.2s ease;
+    }
+    .mobile-search-bar.open{transform:translateY(0);}
+    .mobile-search-bar .header-search{max-width:none;}
+    .mobile-search-bar .search-results{position:static;max-width:none;margin-top:4px;}
+    .header-search{font-size:16px;}
+    .contact-form textarea,.contact-form input[type=email],.facet-search{font-size:16px;}
+
+    .sidebar-wrap{position:static;transform:none;display:contents;}
+    #asideFilter, #asideLager{
+      display:flex!important;flex-direction:column;
+      position:fixed;left:0;right:0;bottom:48px;max-height:46vh;margin:0;
+      border:none;border-top:1px solid var(--line-strong);background:var(--panel);
+      transform:translateY(100%);transition:transform 0.25s ease;z-index:1100;
+    }
+    #asideFilter.open, #asideLager.open{transform:translateY(0);}
+    .sheet-scroll{flex:1;min-height:0;overflow-y:auto;}
+
+    .mobile-tabbar{
+      display:flex;position:fixed;left:0;right:0;bottom:0;height:48px;
+      background:var(--panel);border-top:1px solid var(--line-strong);z-index:1200;
+    }
+    .tab-btn{flex:1;background:none;border:none;border-right:1px solid var(--line);font-family:inherit;font-size:12px;color:var(--ink-soft);cursor:pointer;}
+    .tab-btn:last-child{border-right:none;}
+    .tab-btn.active{color:var(--ink);font-weight:600;background:var(--bg);box-shadow:inset 0 2px 0 var(--blue);}
+    .aside-topbar{display:flex;}
+    .layer-row{gap:calc(var(--unit)*3);}
+    .layer-pill{font-size:var(--fs);}
+    #lagerSectionLabel{display:none;}
+    #asideFilter .section-label{justify-content:flex-end;}
+    #asideFilter .section-label .sl-text{display:none;}
+
+    .map-zoom{bottom:auto;top:calc(var(--unit)*2);}
+    .leaflet-bottom.leaflet-left{margin-bottom:calc(48px + 16px)!important;}
+    .map-stats{left:16px;top:calc(var(--unit)*2);bottom:auto;}
+    .leaflet-bottom.leaflet-right{margin-bottom:calc(48px + 4px)!important;}
+    .leaflet-control-scale{display:none;}
+    .side-panel{position:fixed;width:100%;left:0;right:0;top:auto;bottom:48px;height:auto;max-height:46vh;border-left:none;border-top:1px solid var(--line-strong);transform:translateY(100%);z-index:1100;}
+    .side-panel.open{transform:translateY(0);}
+  }
+
+  /* ============ DESIGN (nov 2026): vitt, Helvetica, en baslinje, inga rutor i rutor ============
+     Regler: tre textstorlekar (40 logga, 22 vald producent, 13 allt annat).
+     Versaler bara för det som namnger en zon (logga, meny, FILTER, VISA SOM, LAGER, VALD PRODUCENT).
+     Svart = innehåll/valt (understruket), grått = sekundärt/ej valt. Svart linje mellan zoner, grå mellan rader. */
+  html,body{font-family:var(--font);}
+  .caps,.section-label,.panel-topbar > span:first-child{text-transform:uppercase;letter-spacing:0.06em;font-weight:400;}
+  .section-label{color:var(--ink-soft);height:var(--row-h);padding:0 var(--pad);}
+  .clear-filters{font-size:var(--fs);color:var(--ink);text-transform:none;letter-spacing:0;border-bottom:none;text-decoration:underline;text-underline-offset:3px;}
+  .facet-btn,.wine-entry-title,.info-row .v,.info-link-row a,.contact-form button[type=submit],.footer-stats .stat .n{font-weight:400;}
+  .facet-btn{padding:0 var(--pad);}
+  .facet-btn:hover,.wine-entry:hover,.info-link-row a:hover,.contact-form button[type=submit]:hover,.search-result:hover,.map-zoom button:hover{background:var(--hover);}
+  .subrow,.sublink{padding:0 var(--pad) 0 calc(var(--pad) + 16px);}
+  .range-row,.toggle-row,.layer-row,.analys-legend,.info-row,.info-label,.panel-topbar,.footer-stats,.filter-note{padding-left:var(--pad);padding-right:var(--pad);}
+  .info-link-row a,.wine-entry{padding-left:var(--pad);padding-right:var(--pad);}
+  .about-body{padding:calc(var(--unit)*3) var(--pad);}
+  .about-body h2{font-weight:400;}
+  .info-title-row{font-weight:400;font-size:var(--fs-brand);padding:calc(var(--unit)*2) var(--pad);}
+  .wine-entry-sub,.wine-entry-grapes,.wine-entry-meta,.search-result .sr-type,.search-empty{font-size:var(--fs);}
+  .panel-topbar .panel-close{color:var(--ink);}
+  /* Av/På utan rutor: valt läge svart och understruket */
+  .seg-toggle{border:none;height:auto;gap:14px;}
+  .seg-opt,.seg-opt:first-child{font-size:var(--fs);text-transform:none;letter-spacing:0;padding:0;border:none;color:var(--ink-soft);background:none;}
+  .seg-opt.active{background:none;color:var(--ink);font-weight:400;text-decoration:underline;text-underline-offset:3px;}
+  /* Visa som */
+  .layer-row{gap:24px;}
+  .analys-pill,.layer-pill{font-size:var(--fs);font-weight:400;border-bottom:none;padding:0;}
+  .analys-pill.active,.layer-pill.active{font-weight:400;text-decoration:underline;text-underline-offset:3px;}
+  .analys-legend{font-size:var(--fs);}
+  /* Märken i vinlistan: svarta i stället för blå */
+  .wine-entry-badge{color:var(--ink);border-color:var(--ink);}
+  .wine-entry-sale{background:var(--ink);}
+  #map,.map-wrap{background:var(--water);}
+  /* Producentpanelen: ett huvud utan linjer inuti, sedan vinerna */
+  .wine-topbar{position:absolute;top:0;right:0;z-index:2;height:auto;border:none;background:none;padding:18px var(--pad) 0 0;}
+  .wine-topbar > span{display:none;}
+  .wine-topbar .panel-close{font-size:var(--fs);color:var(--ink);}
+  .prod-head{padding:18px calc(var(--pad) + 28px) 16px var(--pad);border-bottom:1px solid var(--line-strong);}
+  .prod-name{font-size:var(--fs-brand);line-height:1.2;}
+  .prod-meta{color:var(--ink-soft);margin-top:8px;}
+  .prod-meta a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+  .wine-entry{border-top:none;border-bottom:1px solid var(--line);}
+  .wine-entry:hover{background:none;}
+  .wine-entry:hover .wine-entry-title{text-decoration:underline;text-underline-offset:3px;}
+  .wine-entry-title{white-space:normal;overflow:visible;}
+  /* Rytm: varje rad är 44 px. Pris, Årgång och Rabatt är två rader (rubrik + reglage) = 88 px. */
+  :root{--sub-h:44px;}
+  .group-start{margin-top:0;}
+  .range-row-head{height:var(--row-h);}
+  .range-row{padding-bottom:12px;}
+  .toggle-row-attached{height:var(--row-h);}
+  .info-label{height:var(--row-h);}
+  .info-title-row{padding-top:16px;padding-bottom:16px;}
+  /* Vinlistan: en textstorlek, samma radavstånd */
+  .wine-entry{padding-top:12px;padding-bottom:12px;}
+  .wine-entry-sub,.wine-entry-grapes,.wine-entry-meta{margin-top:0;line-height:1.5;}
+  /* Märken som vanlig text i stället för små rutor med versaler */
+  .wine-entry-badge,.wine-entry-sale,.wine-entry-reduced,.wine-entry-out{font-size:var(--fs);text-transform:none;letter-spacing:0;border:none;background:none;padding:0;margin-left:10px;}
+  .wine-entry-badge{color:var(--ink-soft);}
+  .wine-entry-sale{color:#7A0000;}
+  .wine-entry-reduced{color:#C1121F;}
+  .wine-entry-out{color:var(--ink-soft);}
+  /* Sökruta i listorna: samma stil som sökfältet i sidhuvudet */
+  .facet-search-row{cursor:default;}
+  .facet-search{width:100%;border:none;border-bottom:1px solid var(--line-strong);border-radius:0;background:none;font:inherit;color:var(--ink);padding:0 0 5px;outline:none;}
+  .facet-search::placeholder{color:var(--ink-soft);}
+  /* Kryssrutor: små fyrkanter som reglagens handtag i stället för webbläsarens egna */
+  .subrow input[type=checkbox]{-webkit-appearance:none;appearance:none;width:9px;height:9px;margin:0;border:1px solid var(--ink);border-radius:0;background:none;flex:0 0 auto;cursor:pointer;}
+  .subrow input[type=checkbox]:checked{background:var(--ink);}
+  /* Samma vikt överallt */
+  .filter-note b,.footer-stats .stat .n,.map-stats b,.explore-caption b{font-weight:400;}
+  /* Diskreta rullningslister */
+  .sidebar-wrap,.facet.open .facet-body,.side-panel,.sheet-scroll{scrollbar-width:thin;scrollbar-color:#DAD9D3 transparent;}
+  .sidebar-wrap::-webkit-scrollbar,.facet-body::-webkit-scrollbar,.side-panel::-webkit-scrollbar,.sheet-scroll::-webkit-scrollbar{width:4px;}
+  .sidebar-wrap::-webkit-scrollbar-thumb,.facet-body::-webkit-scrollbar-thumb,.side-panel::-webkit-scrollbar-thumb,.sheet-scroll::-webkit-scrollbar-thumb{background:#DAD9D3;}
+  .sidebar-wrap::-webkit-scrollbar-button,.facet-body::-webkit-scrollbar-button,.side-panel::-webkit-scrollbar-button,.sheet-scroll::-webkit-scrollbar-button{display:none;height:0;}
+  /* Reglagen: helt svarta fyrkanter utan vit kant, som i skissen */
+  .dr-input::-webkit-slider-thumb{width:9px;height:9px;border:none;box-shadow:none;background:var(--ink);}
+  .dr-input::-moz-range-thumb{width:9px;height:9px;border:none;box-shadow:none;background:var(--ink);}
+  #rabattMin::-webkit-slider-thumb, #rabattMax::-webkit-slider-thumb{background:#7A0000;box-shadow:none;}
+  #rabattMin::-moz-range-thumb, #rabattMax::-moz-range-thumb{background:#7A0000;box-shadow:none;}
+  .dr-fill{height:1px;margin-top:0;}
+
+  @media (min-width: 901px){
+    /* En baslinje för logga, sök och meny. Linjen efter loggan fortsätter som vänsterkolumnens kant. */
+    header{display:flex;align-items:baseline;padding-top:26px;position:relative;}
+    header::after{content:"";position:absolute;left:calc(var(--col) - 1px);top:0;bottom:-1px;border-left:1px solid var(--line-strong);}
+    .wordmark{flex:0 0 var(--col);display:block;border-right:none;padding:0 var(--pad);font-size:40px;font-weight:400;line-height:1;text-transform:uppercase;letter-spacing:0.02em;}
+    .header-search-wrap{flex:1;display:flex;align-items:baseline;gap:16px;padding:0 var(--pad);position:relative;}
+    .search-label{text-transform:uppercase;letter-spacing:0.06em;}
+    .header-search{flex:0 1 520px;max-width:520px;border:none;border-bottom:1px solid var(--line-strong);background:none;padding:0 0 6px;}
+    .header-search:focus{border-color:var(--line-strong);}
+    .header-search::placeholder{color:var(--ink-soft);}
+    .search-results{top:calc(100% + 8px);left:calc(var(--pad) + 42px);right:auto;width:520px;max-width:calc(100% - 90px);}
+    .header-right{display:flex;align-items:baseline;gap:36px;padding:0 var(--pad);border-left:none;}
+    .header-right a{display:inline;height:auto;border-bottom:none;color:var(--ink);text-transform:uppercase;letter-spacing:0.06em;}
+    .header-right a:hover{text-decoration:underline;text-underline-offset:3px;}
+    /* Vänsterkolumnen: inga rutor, bara linjer */
+    .sidebar-wrap{padding:0;background:var(--panel);}
+    aside{border:none;}
+    #asideFilter{margin-bottom:0;}
+    #asideLager{border-top:1px solid var(--line-strong);}
+  }
+  @media (max-width: 900px){
+    .wordmark{text-transform:uppercase;letter-spacing:0.02em;font-weight:400;}
+    .search-label{display:none;}
+    .tab-btn.active{font-weight:400;background:none;box-shadow:inset 0 2px 0 var(--ink);}
+    .facet-search{font-size:16px;}
+  }
+
+/* SMAKLANDSKAP: tillägg ovanpå vinografi.se:s egen stil */
+.karttab{display:flex;}
+.map-stats{bottom:16px!important;}
+@media(max-width:900px){.map-stats{top:12px!important;bottom:auto!important;left:12px!important;right:auto;white-space:normal;max-width:calc(100% - 80px);}
+ #wineCard .p-head,.prod-head{padding-right:56px;}
+ #asideLager .analys-section > .section-label{display:none;}
+ .wine-topbar{display:flex!important;position:sticky!important;top:0;background:var(--panel)!important;border-bottom:1px solid var(--line)!important;padding:0 var(--pad)!important;height:var(--row-h)!important;}
+ .wine-topbar > span{display:inline!important;}}
+a.analys-pill{text-decoration:none;}
+.karttab a{flex:1;display:flex;align-items:center;justify-content:center;height:var(--row-h);text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);text-decoration:none;cursor:pointer;}
+.karttab a:first-child{border-right:1px solid var(--line);}
+.karttab a:hover{background:var(--hover);color:var(--ink);}
+.karttab a.vy-on{color:var(--ink);text-decoration:underline;text-underline-offset:4px;}
+.lik-rad{display:flex;align-items:baseline;gap:8px;padding:7px var(--pad);border-top:1px solid var(--line);cursor:pointer;color:var(--ink);text-decoration:none;}
+.lik-rad:hover{background:var(--hover);}
+.lik-rad .ln{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.lik-rad .lp{color:var(--ink-soft);white-space:nowrap;}
+.lik-rad .ls{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--ink);margin-left:4px;vertical-align:2px;}
+.lik-head{display:flex;justify-content:space-between;align-items:center;padding:14px var(--pad) 8px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.06em;}
+.lik-head .lank{text-transform:none;letter-spacing:0;}
+.p-block{padding:20px var(--pad);border-bottom:1px solid var(--line-strong);}
+.p-head{padding-right:calc(var(--pad) + 28px);}
+.p-sub{margin-top:2px;}
+.p-gra{color:var(--ink-soft);margin:10px 0 6px;}
+.p-rubrik{color:var(--ink-soft);margin:16px 0 4px;}
+.p-rubrik:first-child{margin-top:0;}
+.p-text{margin:0 0 8px;}
+.p-text .p-gra{margin:0;}
+.p-form{margin-top:8px;border-top:none;}
+#wineCard .wine-entry{cursor:default;}
+#wineCard .wine-entry .wine-entry-title{white-space:normal;}
+#wineCard .p-falt{margin:14px 0;}
+#wineCard .p-sek{border-top:1px solid var(--line-strong);height:auto;padding-top:18px;padding-bottom:4px;}
+#wineCard .prod-head{border-bottom:none;}
+#wineCard .wine-entry{border-bottom:none;padding-top:6px;padding-bottom:18px;}
+#wineCard .info-link-row{border-top:1px solid var(--line-strong);}
+#wineCard .p-skicka{display:flex;justify-content:space-between;align-items:center;width:100%;height:var(--row-h);margin-top:16px;padding:0 14px;background:var(--ink);color:#fff;border:none;font:inherit;cursor:pointer;text-align:left;}
+#wineCard .p-skicka:hover{background:#3a3a33;}
+#wineCard .bidra{margin-top:4px;}
+.p-falt{display:block;margin:0 0 14px;}
+.p-falt>span{display:block;color:var(--ink-soft);margin-bottom:4px;}
+.p-falt i{font-style:normal;}
+.p-falt textarea,.p-falt input[type=text]{display:block;width:100%;border:1px solid var(--line);border-radius:0;padding:8px;font:inherit;color:var(--ink);background:#fff;resize:vertical;outline:none;}
+.p-falt textarea:focus,.p-falt input[type=text]:focus{border-color:var(--ink);}
+.p-reglage{width:100%;-webkit-appearance:none;appearance:none;height:6px;background:var(--bar);margin:8px 0 4px;outline:none;}
+.p-reglage::-webkit-slider-thumb{-webkit-appearance:none;width:3px;height:16px;background:var(--ink);cursor:pointer;}
+.p-reglage::-moz-range-thumb{width:3px;height:16px;background:var(--ink);border:none;border-radius:0;cursor:pointer;}
+.p-val{display:flex;flex-wrap:wrap;gap:6px 14px;}
+.p-val button{background:none;border:none;padding:2px 0;font:inherit;color:var(--ink-soft);cursor:pointer;}
+.p-val button.på{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+.p-skicka{background:var(--ink);color:#fff;border:none;font:inherit;padding:10px 14px;cursor:pointer;width:100%;text-align:left;}
+.p-skicka:hover{opacity:.85;}
+.prod-rad b{font-weight:400;color:var(--ink);}
+.not{margin-top:10px;}
+.not-av{color:var(--ink-soft);margin-top:4px;}
+.header-right a{color:var(--ink-soft);}
+.header-right a.vy-on{color:var(--ink);text-decoration:underline;text-underline-offset:4px;}
+.header-right .vy-sep{width:1px;background:var(--line);margin:28px 0;}
+#map{position:relative;cursor:grab;touch-action:none;}
+#map.drag{cursor:grabbing;}
+#map canvas{position:absolute;inset:0;width:100%;height:100%;}
+#laddar{position:absolute;inset:0;display:grid;place-items:center;color:var(--ink-soft);}
+.lg-kopf{display:flex;justify-content:space-between;color:var(--ink-soft);margin:6px 0 2px;}
+.lg-bar{height:8px;margin:3px 0 8px;}
+.lg-typ{color:var(--ink);}
+.lg-mark{display:flex;align-items:center;gap:10px;color:var(--ink);margin-top:6px;}
+.lg-mark i{width:12px;height:12px;flex:0 0 auto;display:inline-block;}
+.smak{padding:18px var(--pad) 20px;border-bottom:1px solid var(--line-strong);}
+.smak-kalla{color:var(--ink-soft);text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px;}
+.smak-kalla b{color:var(--ink);font-weight:400;}
+.smak-text{margin:0;}
+.smak-text.citat{font-style:italic;}
+.smak-not{color:var(--ink-soft);margin:8px 0 0;}
+.mat{position:relative;height:6px;margin:12px 0 4px;}
+.mat i{position:absolute;top:-4px;width:1px;height:14px;background:var(--ink);}
+.mat-ande{display:flex;justify-content:space-between;color:var(--ink-soft);}
+.bidra{margin-top:14px;}
+.bidra p{margin:0 0 6px;}
+.contact-form input[type=text]{display:block;width:100%;box-sizing:border-box;border:none;border-bottom:1px solid var(--line);border-radius:0;background:var(--panel);color:var(--ink);font:inherit;padding:calc(var(--unit)*3) 0;outline:none;}
+.contact-form input[type=text]::placeholder{color:var(--ink-soft);}
+.lank{color:var(--ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer;background:none;border:none;font:inherit;padding:0;}
+.nr{display:inline-block;min-width:16px;height:16px;line-height:16px;text-align:center;background:var(--ink);color:#fff;font-size:11px;margin-right:8px;vertical-align:1px;}
+.wine-entry{display:block;cursor:pointer;color:inherit;text-decoration:none;}
+.about-body h3{font-size:var(--fs);font-weight:400;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-soft);margin:22px 0 8px;}
+.about-body .kv{margin:0 0 6px;}
+.about-body .kv span{color:var(--ink-soft);}
+
+
+/* panel som på världskartan */
+#wineCard .prod-head{border-bottom:1px solid var(--line-strong)!important;}
+#wineCard .wine-entry{display:flex;border-bottom:1px solid var(--line)!important;padding-top:12px!important;padding-bottom:12px!important;text-decoration:none;color:inherit;}
+#wineCard .wine-entry-meta{margin-top:0;line-height:1.5;}
+#wineCard .p-rad{cursor:pointer;}
+#wineCard .p-rad:hover .wine-entry-title{text-decoration:underline;text-underline-offset:3px;}
+#wineCard .p-vald{padding-bottom:22px!important;border-bottom:1px solid var(--line-strong)!important;}
+#wineCard .p-vald .wine-entry-title{text-decoration:underline;text-underline-offset:3px;}
+#wineCard .p-vald{flex-direction:column;}
+#wineCard .p-vald:hover .wine-entry-title{text-decoration:underline;}
+#wineCard .p-lankar a{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
+#wineCard .p-smak{margin-top:16px;}
+#wineCard .p-text{color:var(--ink);line-height:1.5;margin:0;}
+#wineCard .p-not{margin-bottom:12px;}
+#wineCard .p-smak .mat{margin-top:14px;}
+#wineCard .p-smak .lank{margin-top:4px;}
+#wineCard .p-beskriv{margin-top:16px;}
+#wineCard .bidra .p-form{margin-top:4px;}
+#wineCard .p-fler{height:auto;padding-top:22px;padding-bottom:6px;border-top:none;border-bottom:1px solid var(--line);}
+#wineCard .p-fler .sl-text{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="wordmark">Vinografi</div>
+    <div class="header-search-wrap" id="headerSearchWrap">
+      <label class="search-label" for="searchInput">Sök</label>
+      <input type="text" class="header-search" id="searchInput" placeholder="Producent, vin eller smak" autocomplete="off">
+      <div class="search-results" id="searchResults"></div>
+    </div>
+    <div class="header-right">
+      <a href="#" id="randomBtn">Ta mig någonstans →</a>
+      <a href="#" id="aboutBtn">Om kartan</a>
+    </div>
+    <div class="header-right-mobile">
+      <button class="search-toggle-m" id="searchToggleM">Sök</button>
+      <a href="#" id="randomBtnM">Ta mig någonstans</a>
+      <a href="#" id="aboutBtnM">Om kartan</a>
+    </div>
+  </header>
+
+  <div class="mobile-search-bar" id="mobileSearchBar">
+    <input type="text" class="header-search" id="searchInputM" placeholder="Producent, vin eller smak" autocomplete="off">
+    <div class="search-results" id="searchResultsM"></div>
+  </div>
+  <main>
+    <div class="sidebar-wrap" id="sidebarWrap">
+    <aside id="asideFilter"><div class="panel-topbar aside-topbar"><span>Filter</span><button class="panel-close" data-stang>Stäng ✕</button></div>
+      <div class="sheet-scroll">
+        <div class="section">
+          <div class="section-label"><span class="sl-text">Filter</span><button class="clear-filters" id="clearFiltersBtn">Rensa filter</button></div>
+          <div class="facet" id="facet-typ"><button class="facet-btn"><span class="facet-title">Typ av vin</span><span class="facet-sel"></span><span class="chev">+</span></button><div class="facet-body" id="typeChecks"></div></div>
+          <div class="facet" id="facet-druvor"><button class="facet-btn"><span class="facet-title">Druvor</span><span class="facet-sel"></span><span class="chev">+</span></button><div class="facet-body" id="grapeChecks"></div></div>
+          <div class="facet" id="facet-land"><button class="facet-btn"><span class="facet-title">Land</span><span class="facet-sel"></span><span class="chev">+</span></button><div class="facet-body" id="countryChecks"></div></div>
+          <div class="facet" id="facet-sortiment"><button class="facet-btn"><span class="facet-title">Sortiment</span><span class="facet-sel"></span><span class="chev">+</span></button><div class="facet-body" id="sortimentChecks"></div></div>
+          <div class="range-row group-start">
+            <div class="range-row-head"><span class="l">Pris</span><span class="rv"><span id="priceMinLabel"></span>-<span id="priceMaxLabel"></span> kr</span></div>
+            <div class="dual-range"><div class="dr-track"></div><div class="dr-fill" id="priceFill"></div>
+              <input type="range" class="dr-input" id="priceMin" min="0" max="2000" step="10" value="0">
+              <input type="range" class="dr-input" id="priceMax" min="0" max="2000" step="10" value="2000"></div>
+          </div>
+          <div class="range-row">
+            <div class="range-row-head"><span class="l">Årgång</span><span class="rv"><span id="vintageMinLabel"></span>-<span id="vintageMaxLabel"></span></span></div>
+            <div class="dual-range"><div class="dr-track"></div><div class="dr-fill" id="vintageFill"></div>
+              <input type="range" class="dr-input" id="vintageMin"><input type="range" class="dr-input" id="vintageMax"></div>
+          </div>
+          <div class="toggle-row toggle-row-attached"><span class="l">Viner utan årgång</span>
+            <div class="seg-toggle" id="noVintageToggle"><button class="seg-opt" data-val="av">Av</button><button class="seg-opt active" data-val="pa">På</button></div></div>
+          <div class="toggle-row group-start"><span class="l">Bara nya släpp</span>
+            <div class="seg-toggle" id="newToggle"><button class="seg-opt active" data-val="av">Av</button><button class="seg-opt" data-val="pa">På</button></div></div>
+        <div class="toggle-row"><span class="l">Bara kartlagda av besökare</span>
+            <div class="seg-toggle" id="okandToggle"><button class="seg-opt active" data-val="av">Av</button><button class="seg-opt" data-val="pa">På</button></div></div>
+        </div>
+      </div>
+    </aside>
+
+    <aside id="asideLager"><div class="panel-topbar aside-topbar"><span>Lager</span><button class="panel-close" data-stang>Stäng ✕</button></div>
+      <div class="sheet-scroll">
+        <div class="section analys-section">
+          <div class="section-label"><span class="sl-text">Visa som</span></div>
+          <div class="layer-row"><a class="analys-pill" href="/">Världskarta</a><button class="analys-pill active">Smaklandskap</button></div>
+          <div class="layer-row" id="lageRow">
+            <button class="analys-pill active" data-l="lika">Antal viner</button>
+          </div>
+          <div class="analys-legend" id="legend"></div>
+        </div>
+      </div>
+    </aside>
+    </div>
+
+    <div class="map-wrap" id="mapWrap">
+      <div id="map"><canvas id="c"></canvas><div id="laddar">Laddar smaklandskapet …</div></div>
+      <div class="map-zoom"><button id="zoomIn">+</button><button id="zoomOut">−</button></div>
+      <div class="map-stats" id="mapStats"></div>
+
+      <div class="side-panel" id="wineCard">
+        <div class="panel-topbar wine-topbar"><span>Valt vin</span><button class="panel-close" id="wineClose" aria-label="Stäng">✕</button></div>
+        <div id="wineCardBody"></div>
+      </div>
+
+      <div class="side-panel" id="aboutCard">
+        <div class="panel-topbar"><span>Om smaklandskapet</span><button class="panel-close" id="aboutClose">Stäng ✕</button></div>
+        <div class="about-body" id="aboutBody"></div>
+      </div>
+    </div>
+  </main>
+  <nav class="mobile-tabbar">
+    <button class="tab-btn" data-tab="asideFilter">Filter</button>
+    <button class="tab-btn" data-tab="asideLager">Lager</button>
+    <button class="tab-btn" data-tab="wineCard">Info</button>
+  </nav>
+</div>
+<script>
+{
+// ---------- färg: smaken, i vinets egen färg ----------
+const SKALA=[
+ ['#BE4E68','#962038','#6E1423','#521019','#43170F'],
+ ['#DCE09E','#E6D27C','#DAB552','#C4902F'],
+ ['#F8CDBA','#F09A7A','#DE6C56'],
+ ['#F6F2D8','#F1E9B6','#E4D28E','#D3B462'],
+ ['#C99A5C','#8A5A2B','#56291A'],
+ ['#DAD6CA','#A9A392','#6F6A5C']];
+const TYP=['Rött vin','Vitt vin','Rosévin','Mousserande vin','Starkvin','Övrigt'];
+const hex=h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16));
+const mix=(a,b,t)=>a.map((v,k)=>Math.round(v+(b[k]-v)*t));
+function färg(typ,k,provad){const s=SKALA[typ].map(hex),p=Math.min(.999,Math.max(0,k/100))*(s.length-1),i=Math.floor(p);let c=mix(s[i],s[i+1],p-i);return c}
+const css=c=>`rgb(${c})`;
+const FONT='13px "Helvetica Neue",Helvetica,Arial,sans-serif';
+
+// ---------- exempel på besökarnas smaknoteringar (bara i prototypen) ----------
+// Besökarnas godkända beskrivningar, per artikelnummer. Byggs från besokare.xlsx.
+let BESÖK={};
+const c=document.getElementById('c'),ctx=c.getContext('2d'),kart=document.getElementById('map');
+let D,V,G,LIK,F,REG,GR,GRV,CELL=[],BB=[],FORM=null,GPATH=null,GROVP=null,ANTAL=[],DPR=1,BAS=3,läge='lika';
+let vy={x:0,y:0,s:3},W=0,H=0,val=-1,hover=-1,REL=null,MUS=[0,0];const ruta=new Map();
+let FTYP=[],FÄC,FÄ,DIM,LJUS,AROM=[],KART=[],visaNamn=true,visaGräns=true;
+const esc=s=>String(s??'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+const kr=p=>Math.round(p).toLocaleString('sv-SE')+' kr';
+const tal=n=>Math.round(n).toLocaleString('sv-SE');
+const slug=s=>(s||'').normalize('NFKD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+const namn=i=>V[i][0]+(V[i][1]?' '+V[i][1]:'');
+const pk=i=>V[i][17]>=0?'#'+V[i][17]:(V[i][16]||V[i][0]);
+const status=i=>V[i][11]?'sb':KART[i]?'besök':'okänd';const harNot=i=>!!KART[i];
+const sx=x=>(x-vy.x)*vy.s+W/2, sy=y=>(y-vy.y)*vy.s+H/2;
+
+// ---------- filter (samma som på världskartan) ----------
+const FIL={typ:new Set(),druva:new Set(),land:new Set(),sort:new Set(),pMin:0,pMax:2000,åMin:0,åMax:9999,utanÅ:true,okänd:false,ny:false};
+let NYMÅN='';const ärNy=i=>!!V[i][18]&&V[i][18].slice(0,7)===NYMÅN;
+const druva1=i=>(V[i][6]||'').split(',')[0].trim();
+const synlig=i=>{const v=V[i];
+ if(FIL.typ.size&&!FIL.typ.has(TYP[v[2]]))return false;
+ if(FIL.druva.size&&!FIL.druva.has(druva1(i)))return false;
+ if(FIL.land.size&&!FIL.land.has(v[4]))return false;
+ if(FIL.sort.size&&!FIL.sort.has(v[12]))return false;
+ if(v[3]<FIL.pMin||(FIL.pMax<2000&&v[3]>FIL.pMax))return false;
+ if(v[8]==null){if(!FIL.utanÅ)return false}else if(v[8]<FIL.åMin||v[8]>FIL.åMax)return false;
+ if(FIL.ny&&!ärNy(i))return false;
+ if(FIL.okänd&&!harNot(i))return false;
+ return true};
+function räkna(f){const m={};V.forEach((v,i)=>{const k=f(i);if(k)m[k]=(m[k]||0)+1});return m}
+function facett(id,cnt,set,alfa,max){
+ const el=document.getElementById(id);const rader=Object.entries(cnt).sort(alfa?((a,b)=>a[0].localeCompare(b[0],'sv')):((a,b)=>b[1]-a[1]));
+ const rita_=(alla)=>{el.innerHTML='';(alla?rader:rader.slice(0,max||999)).forEach(([n,k])=>{const l=document.createElement('label');l.className='subrow';
+  l.innerHTML=`<input type="checkbox"${set.has(n)?' checked':''}><span>${esc(n)}</span><span class="cnt">${tal(k)}</span>`;
+  l.querySelector('input').addEventListener('change',e=>{e.target.checked?set.add(n):set.delete(n);filtrerat()});el.appendChild(l)});
+  if(!alla&&max&&rader.length>max){const s=document.createElement('div');s.className='sublink';s.textContent='Visa alla '+rader.length;s.onclick=()=>rita_(true);el.appendChild(s)}};
+ rita_(false)}
+function byggFilter(){
+ facett('typeChecks',räkna(i=>TYP[V[i][2]]),FIL.typ);
+ facett('grapeChecks',räkna(druva1),FIL.druva,false,8);
+ facett('countryChecks',räkna(i=>V[i][4]),FIL.land,true,12);
+ facett('sortimentChecks',räkna(i=>V[i][12]),FIL.sort);
+ document.querySelectorAll('.facet-btn').forEach(b=>b.onclick=()=>b.parentElement.classList.toggle('open'));
+ const år=V.map(v=>v[8]).filter(Boolean),åmin=Math.min(...år),åmax=Math.max(...år);
+ const vmin=document.getElementById('vintageMin'),vmax=document.getElementById('vintageMax');
+ [vmin,vmax].forEach(e=>{e.min=åmin;e.max=åmax;e.step=1});vmin.value=åmin;vmax.value=åmax;FIL.åMin=åmin;FIL.åMax=åmax;
+ const reglage=(a,b,fill,la,lb,fmt,sätt)=>{const upp=()=>{let x=+a.value,y=+b.value;if(x>y)[x,y]=[y,x];const lo=+a.min,hi=+a.max;
+   fill.style.left=(x-lo)/(hi-lo)*100+'%';fill.style.right=(hi-y)/(hi-lo)*100+'%';la.textContent=fmt(x,0);lb.textContent=fmt(y,1);sätt(x,y)};
+  a.oninput=b.oninput=()=>{upp();filtrerat()};upp()};
+ reglage(document.getElementById('priceMin'),document.getElementById('priceMax'),document.getElementById('priceFill'),document.getElementById('priceMinLabel'),document.getElementById('priceMaxLabel'),(v,ö)=>ö&&v>=2000?'2000+':String(v),(x,y)=>{FIL.pMin=x;FIL.pMax=y});
+ reglage(vmin,vmax,document.getElementById('vintageFill'),document.getElementById('vintageMinLabel'),document.getElementById('vintageMaxLabel'),v=>String(v),(x,y)=>{FIL.åMin=x;FIL.åMax=y});
+ const seg=(id,fn)=>{const g=document.getElementById(id);g.querySelectorAll('.seg-opt').forEach(b=>b.onclick=()=>{g.querySelectorAll('.seg-opt').forEach(x=>x.classList.toggle('active',x===b));fn(b.dataset.val==='pa')})};
+ seg('noVintageToggle',p=>{FIL.utanÅ=p;filtrerat()});
+ seg('newToggle',p=>{FIL.ny=p;filtrerat()});
+ seg('okandToggle',p=>{FIL.okänd=p;filtrerat()});
+ NYMÅN=V.reduce((m,v)=>v[18]&&v[18]>m?v[18]:m,'').slice(0,7);
+ document.getElementById('clearFiltersBtn').onclick=()=>{location.reload()};
+}
+function filtrerat(){
+ document.querySelectorAll('.facet').forEach(f=>{const set={'facet-typ':FIL.typ,'facet-druvor':FIL.druva,'facet-land':FIL.land,'facet-sortiment':FIL.sort}[f.id];f.querySelector('.facet-sel').textContent=[...set].join(', ')});
+ if(val>=0){REL=new Set([val,...PROD[pk(val)].filter(synlig)]);visaVin(val)}
+ statistik();rita()}
+function statistik(){let n=0,p=0,b=0;for(let i=0;i<V.length;i++)if(synlig(i)){n++;if(V[i][11])p++;if(harNot(i))b++}
+ document.getElementById('mapStats').innerHTML=`<b>${tal(n)}</b> viner · <b>${tal(p)}</b> provade av Systembolaget · <b>${b}</b> kartlagda av besökare`}
+
+// ---------- karta ----------
+function rak(p,a){p.moveTo(a[0],a[1]);for(let k=2;k<a.length;k+=2)p.lineTo(a[k],a[k+1]);p.closePath()}
+function sättLäge(l){läge=l;const L=D.lagen[l];G=L.xy;F=L.falt;LIK=L.lik;GR=L.grupp||[];GRV=L.grov||[];REG=(L.regioner||[]).slice().sort((a,b)=>(a.niv-b.niv)||(b.a-a.a));
+ GPATH=GROVP=null;if(L.grovpoly){GROVP=new Path2D();L.grovpoly.forEach(a=>rak(GROVP,a))}if(L.gpoly){GPATH=new Path2D();for(const k in L.gpoly)L.gpoly[k].forEach(a=>rak(GPATH,a))}
+ CELL=L.celler||[];ruta.clear();FORM=L.former?L.former.map(yt=>{const p=new Path2D();yt.forEach(a=>rak(p,a));return p}):null;
+ BB=V.map(()=>[1e9,1e9,-1e9,-1e9]);
+ if(FORM)BB=L.former.map(yt=>{const b=[1e9,1e9,-1e9,-1e9];yt.forEach(a=>{for(let k=0;k<a.length;k+=2){b[0]=Math.min(b[0],a[k]);b[1]=Math.min(b[1],a[k+1]);b[2]=Math.max(b[2],a[k]);b[3]=Math.max(b[3],a[k+1])}});return b});
+ for(let k=0;k<CELL.length;k+=3){const x=CELL[k],y=CELL[k+1],i=CELL[k+2];ruta.set(x*4096+y,i);const b=BB[i];if(x<b[0])b[0]=x;if(y<b[1])b[1]=y;if(x>b[2])b[2]=x;if(y>b[3])b[3]=y}
+ öGränser();
+ document.getElementById('legend').innerHTML=legend()}
+function synligYta(){const L=innerWidth>760?parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--col'))||308:0,R=document.getElementById('wineCard').classList.contains('open')||document.getElementById('aboutCard').classList.contains('open')?L:0;return[L,W-R]}
+function centrera(cx,cy,bw,bh,smax){const[l,r]=synligYta(),mob=innerWidth<=900&&document.querySelector('.side-panel.open'),hh=mob?H*.5:H;vy.s=Math.min(smax||1e9,(r-l)/bw,hh/bh);vy.x=cx-((l+r)/2-W/2)/vy.s;vy.y=cy-(hh/2-H/2)/vy.s}
+function storlek(){const r=kart.getBoundingClientRect(),d=DPR=devicePixelRatio||1;W=r.width;H=r.height;c.width=W*d;c.height=H*d;ctx.setTransform(d,0,0,d,0,0);rita()}
+function anpassa(){let a=1e9,b=-1e9,e=1e9,f=-1e9;for(const bb of BB){if(bb[0]>bb[2])continue;a=Math.min(a,bb[0]);e=Math.min(e,bb[1]);b=Math.max(b,bb[2]);f=Math.max(f,bb[3])}
+ const pad=FORM?(b-a)*.04:6;centrera((a+b)/2,(e+f)/2,b-a+pad,f-e+pad);BAS=vy.s}
+const fyll=i=>status(i)==='okänd'?LJUS[i]:FÄ[i];
+
+function rita(){
+ if(!D)return;ctx.clearRect(0,0,W,H);
+ const s=vy.s,gap=s>=14?.6:0,x0=vy.x-W/2/s-1,x1=vy.x+W/2/s+1,y0=vy.y-H/2/s-1,y1=vy.y+H/2/s+1;
+ if(FORM)ritaMosaik(x0,x1,y0,y1);
+ else{
+  for(let k=0;k<CELL.length;k+=3){const x=CELL[k],y=CELL[k+1];if(x<x0||x>x1||y<y0||y>y1)continue;const i=CELL[k+2];
+   if(gap){ctx.fillStyle='#fff';ctx.fillRect(sx(x)-s/2-gap,sy(y)-s/2-gap,s+gap,s+gap)}
+   ctx.fillStyle=synlig(i)?fyll(i):'#F1F1EE';ctx.fillRect(sx(x)-s/2,sy(y)-s/2,s-gap+(gap?0:.6),s-gap+(gap?0:.6))}
+  if(visaGräns&&s>=3){const linjer=(bredd,fn,alfa)=>{ctx.strokeStyle=`rgba(255,255,255,${alfa})`;ctx.lineWidth=bredd;ctx.beginPath();
+    for(let k=0;k<CELL.length;k+=3){const x=CELL[k],y=CELL[k+1];if(x<x0||x>x1||y<y0||y>y1)continue;const i=CELL[k+2];
+     const h=ruta.get((x+1)*4096+y),n=ruta.get(x*4096+y+1),X=sx(x)+s/2-gap/2,Y=sy(y)+s/2-gap/2;
+     if(h!==undefined&&fn(h,i)){ctx.moveTo(X,Y-s);ctx.lineTo(X,Y)}if(n!==undefined&&fn(n,i)){ctx.moveTo(X-s,Y);ctx.lineTo(X,Y)}}ctx.stroke()};
+   linjer(Math.min(3,Math.max(1.5,s*.12)),(a,b)=>GRV[a]!==GRV[b],1);if(s>=10)linjer(1.2,(a,b)=>GR[a]!==GR[b]&&GRV[a]===GRV[b],.9)}
+  // besökarnas kartläggning: liten svart punkt
+  }
+ UPPT=[];etiketter();for(let i=0;i<V.length;i++)if(KART[i]&&synlig(i)){const b=bx(i);märke((b[0]+b[2])/2,(b[1]+b[3])/2)}
+ if(val>=0){REL.forEach(j=>{if(j!==val)ram(j,2)});ram(val,3.5);
+  REL.forEach(j=>{const b=bx(j);if(b[2]-b[0]>=10)return;const m=j===val?7:5,x=(b[0]+b[2])/2,y=(b[1]+b[3])/2,w=Math.max(m,b[2]-b[0]),h=Math.max(m,b[3]-b[1]);
+   if(FORM&&b[2]-b[0]>3){ctx.save();ctx.setTransform(DPR*vy.s,0,0,DPR*vy.s,DPR*(W/2-vy.x*vy.s),DPR*(H/2-vy.y*vy.s));ctx.lineJoin='round';ctx.lineWidth=3/vy.s;ctx.strokeStyle='#fff';ctx.stroke(FORM[j]);ctx.fillStyle='#1E1E19';ctx.fill(FORM[j]);ctx.restore()}
+   else{ctx.fillStyle='#fff';ctx.fillRect(x-w/2-1.5,y-h/2-1.5,w+3,h+3);ctx.fillStyle='#1E1E19';ctx.fillRect(x-w/2,y-h/2,w,h)}})}
+ if(hover>=0&&hover!==val){const b=bx(hover);ctx.lineWidth=1;ctx.strokeStyle='#1E1E19';ctx.strokeRect(b[0]-1.5,b[1]-1.5,b[2]-b[0]+2,b[3]-b[1]+2);kort(hover)}
+}
+function ritaMosaik(x0,x1,y0,y1){
+ const s=vy.s;ctx.save();ctx.setTransform(DPR*s,0,0,DPR*s,DPR*(W/2-vy.x*s),DPR*(H/2-vy.y*s));
+ ctx.lineJoin='round';ctx.lineWidth=.6/s;const streck=[];
+ for(let i=0;i<V.length;i++){const b=BB[i];if(b[2]<x0||b[0]>x1||b[3]<y0||b[1]>y1)continue;
+  if(V[i][15]==null){streck.push(i);continue}
+  ctx.fillStyle=synlig(i)?fyll(i):'#F1F1EE';ctx.fill(FORM[i]);
+  if((b[2]-b[0])*s>3){ctx.strokeStyle='rgba(255,255,255,.35)';ctx.stroke(FORM[i])}}
+ for(const i of streck){const b=BB[i];ctx.fillStyle='#fff';ctx.fill(FORM[i]);const f=synlig(i)?fyll(i):'#E4E4E0';
+  if((b[2]-b[0])*s<6){ctx.globalAlpha=.45;ctx.fillStyle=f;ctx.fill(FORM[i]);ctx.globalAlpha=1;continue}
+  ctx.save();ctx.clip(FORM[i]);ctx.strokeStyle=f;ctx.lineWidth=1.6/s;ctx.beginPath();const st=5/s,dx=b[3]-b[1];
+  for(let x=b[0]-dx;x<b[2];x+=st){ctx.moveTo(x,b[3]);ctx.lineTo(x+dx,b[1])}ctx.stroke();ctx.restore()}
+ if(visaGräns){if(GPATH&&s>BAS*2.2){ctx.strokeStyle='rgba(255,255,255,.6)';ctx.lineWidth=.9/s;ctx.stroke(GPATH)}
+  if(GROVP){ctx.strokeStyle='#fff';ctx.lineWidth=1.8/s;ctx.stroke(GROVP)}}
+ ctx.restore();
+ for(let i=0;i<V.length;i++)if(KART[i]&&synlig(i)){const b=bx(i);märke((b[0]+b[2])/2,(b[1]+b[3])/2)}}
+function märke(x,y){const r=5;ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y);ctx.lineTo(x,y+r);ctx.lineTo(x-r,y);ctx.closePath();ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=1.3;ctx.strokeStyle='#1E1E19';ctx.stroke()}
+const bx=j=>{const b=BB[j];if(FORM){let r=[sx(b[0]),sy(b[1]),sx(b[2]),sy(b[3])];if(r[2]-r[0]<8){const m=(r[0]+r[2])/2;r[0]=m-4;r[2]=m+4}if(r[3]-r[1]<8){const m=(r[1]+r[3])/2;r[1]=m-4;r[3]=m+4}return r}
+ return[sx(b[0])-vy.s/2,sy(b[1])-vy.s/2,sx(b[2])+vy.s/2,sy(b[3])+vy.s/2]};
+function ram(j,lw){const b=bx(j);if(b[2]-b[0]<10)return;
+ if(FORM){ctx.save();ctx.setTransform(DPR*vy.s,0,0,DPR*vy.s,DPR*(W/2-vy.x*vy.s),DPR*(H/2-vy.y*vy.s));ctx.lineJoin='round';
+  ctx.lineWidth=(lw+3)/vy.s;ctx.strokeStyle='#fff';ctx.stroke(FORM[j]);ctx.lineWidth=lw/vy.s;ctx.strokeStyle='#1E1E19';ctx.stroke(FORM[j]);ctx.restore();return}
+ const p=1+lw/2;ctx.lineWidth=lw+3;ctx.strokeStyle='#fff';ctx.strokeRect(b[0]-p,b[1]-p,b[2]-b[0]+2*p-1,b[3]-b[1]+2*p-1);ctx.lineWidth=lw;ctx.strokeStyle='#1E1E19';ctx.strokeRect(b[0]-p,b[1]-p,b[2]-b[0]+2*p-1,b[3]-b[1]+2*p-1)}
+function nummer(j,t){ctx.font=FONT;const b=bx(j);ctx.fillStyle='#1E1E19';ctx.fillRect(b[0],b[1],16,16);ctx.fillStyle='#fff';ctx.fillText(t,b[0]+4.5,b[1]+12)}
+function kort(i){const v=V[i];ctx.font=FONT;const st=status(i);
+ const rader=[[v[0],'#1E1E19'],[v[1]||'','#1E1E19'],[kr(v[3]),'#1E1E19'],
+  [st==='sb'?'Provad av Systembolaget: '+AROM[i]:st==='besök'?'Kartlagt av '+KART[i][0].namn:'Outforskat, uppskattad plats','#8A887E']].filter(r=>r[0]);
+ const w=Math.min(360,Math.max(...rader.map(r=>ctx.measureText(r[0]).width)))+20,h=rader.length*17+14;
+ const[,hö]=synligYta();let x=MUS[0]+16,y=MUS[1]+16;if(x+w>hö-6)x=MUS[0]-w-16;if(y+h>H-6)y=MUS[1]-h-16;
+ ctx.fillStyle='#fff';ctx.fillRect(x,y,w,h);ctx.strokeStyle='#1E1E19';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+ rader.forEach(([t,col],k)=>{ctx.fillStyle=col;let u=t;while(ctx.measureText(u).width>w-20&&u.length>3)u=u.slice(0,-2);ctx.fillText(u===t?t:u+'…',x+10,y+20+k*17)})}
+let UPPT=[],ÖBB={};
+function öGränser(){ÖBB={};const LF=D.lagen.lika.falt,LC=D.lagen.lika.cl;
+ for(let i=0;i<V.length;i++){const t=LF[LC[i]]?.t;if(!t)continue;const b=BB[i];if(b[0]>b[2])continue;const o=ÖBB[t]||(ÖBB[t]=[1e9,1e9,-1e9,-1e9]);
+  o[0]=Math.min(o[0],b[0]);o[1]=Math.min(o[1],b[1]);o[2]=Math.max(o[2],b[2]);o[3]=Math.max(o[3],b[3])}}
+const krock=b=>UPPT.some(a=>!(b[2]<a[0]||b[0]>a[2]||b[3]<a[1]||b[1]>a[3]));
+const ÖVERSIKT=()=>vy.s<BAS*1.8;
+function önamn(){ctx.textAlign='center';const stor=ÖVERSIKT();
+ ctx.font=(stor?'15px':'17px')+' "Helvetica Neue",Helvetica,Arial,sans-serif';ctx.letterSpacing='2px';
+ for(const f of F){const ö=ÖBB[f.t];if(!ö)continue;
+  const[vl,vr]=synligYta(),L_=Math.max(sx(ö[0]),vl+20),R_=Math.min(sx(ö[2]),vr-20),T_=Math.max(sy(ö[1]),40),B_=Math.min(sy(ö[3]),H-60);if(R_-L_<60||B_-T_<30)continue;
+  const tx=(L_+R_)/2,ty=(T_+B_)/2+5;
+  const ord=f.t.includes(' & ')?f.t.split(' & ').map((t,k)=>k?'& '+t:t):[f.t];
+  const lh=stor?19:22,w=Math.max(...ord.map(t=>ctx.measureText(t).width))+8,y0=ty-(ord.length-1)*lh/2,b=[tx-w/2,y0-16,tx+w/2,y0+(ord.length-1)*lh+6,f.t];if(krock(b))continue;UPPT.push(b);
+  ord.forEach((t,k)=>{const y=y0+k*lh;ctx.lineWidth=5;ctx.lineJoin='round';ctx.strokeStyle='rgba(255,255,255,.92)';ctx.strokeText(t,tx,y);ctx.fillStyle='#1E1E19';ctx.fillText(t,tx,y)})}
+ ctx.letterSpacing='0px';ctx.textAlign='left'}
+function etiketter(){önamn();if(ÖVERSIKT())return;
+ ctx.font='italic '+FONT;ctx.textAlign='center';const fina=vy.s>=BAS*(FORM?2.8:3.2);
+ for(const r of REG){if(r.niv===2&&!fina)continue;if(r.niv===3&&(!FORM||vy.s<BAS*4.5))continue;const X=sx(r.x),Y=sy(r.y);if(X<-50||Y<-20||X>W+50||Y>H+20)continue;
+  const tw=ctx.measureText(r.t).width;if(r.w*vy.s<tw*.9||r.h*vy.s<14)continue;
+  const b=[X-tw/2-4,Y-10,X+tw/2+4,Y+8,r.t];if(krock(b))continue;
+  if(r.t==='Outforskat'&&UPPT.some(a=>a[4]===r.t&&Math.hypot((a[0]+a[2])/2-X,(a[1]+a[3])/2-Y)<Math.min(W,H)*.4))continue;UPPT.push(b);
+  const mörk=FORM&&(r.typ===0||r.typ===4);
+  if(!FORM){ctx.lineWidth=3;ctx.lineJoin='round';ctx.strokeStyle='rgba(255,255,255,.8)';ctx.strokeText(r.t,X,Y+4)}
+  ctx.globalAlpha=!r.p?.6:FORM?(r.niv===1?1:r.niv===2?.8:.65):1;ctx.fillStyle=mörk?'#fff':'#1E1E19';ctx.fillText(r.t,X,Y+4);ctx.globalAlpha=1}
+ ctx.font=FONT;ctx.textAlign='left'}
+
+// ---------- teckenförklaring i Lager ----------
+function legend(){return `<div class="lg-kopf"><span>Lätt & ungt</span><span>Kraftigt & moget</span></div>
+ ${SKALA.map((s,i)=>`<div class="lg-typ">${TYP[i]}</div><div class="lg-bar" style="background:linear-gradient(90deg,${s.join(',')})"></div>`).join('')}
+ <div class="lg-mark"><i style="background:#DDB7BE"></i>Blek: outforskat, uppskattad plats</div>
+ <div class="lg-mark"><i style="border:1.3px solid #1E1E19;width:7px;height:7px;margin:0 2.5px;transform:rotate(45deg)"></i>Kartlagt av besökare</div>
+ `}
+
+// ---------- panelen: valt vin ----------
+const panel=document.getElementById('wineCard'),body=document.getElementById('wineCardBody');
+function öppna(id){PANELER.forEach(x=>document.getElementById(x).classList.toggle('open',x===id));document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===id))}
+const STILAR=[['Fruktigt & smakrikt','Kryddigt & mustigt','Mjukt & bärigt','Stramt & nyanserat'],['Friskt & fruktigt','Fylligt & smakrikt','Druvigt & blommigt','Lätt & avrundat'],['Frisk & bärig','Fruktig'],['Torrt','Halvtorrt','Sött'],[],[]];
+let FORMTYP=0,FORMKRAFT=50;
+function visaVin(i){
+ const v=V[i],st=status(i),PP=v[17]>=0?D.producenter[v[17]]:null,prodn=PP?PP[0]:(v[16]||v[0]),alla=PROD[pk(i)],prod=alla.filter(synlig),not=KART[i]||[];FORMTYP=FTYP[i];FORMKRAFT=v[13];
+ const typtxt=v[14]&&v[14]!==TYP[v[2]]?v[14]:TYP[v[2]];
+ const meta=[typtxt,v[4],v[8],kr(v[3]),v[12]].filter(Boolean).map(esc).join(' · ');
+ const mät=`<div class="mat" style="background:linear-gradient(90deg,${SKALA[FTYP[i]].join(',')})"><i style="left:${v[13]}%"></i></div><div class="mat-ande"><span>Lätt & ungt</span><span>Kraftigt & moget</span></div>`;
+ let smak='';
+ if(st==='sb')smak=`<div class="p-text">${esc(v[11])}</div><div class="wine-entry-meta">Systembolagets beskrivning</div>${mät}`;
+ else if(st==='besök')smak=not.map(n=>`<div class="p-not"><div class="p-text">”${esc(n.text)}”</div><div class="wine-entry-meta">${esc(n.namn)} · ${esc(n.datum)}</div></div>`).join('')
+   +`<button type="button" class="p-skicka p-beskriv" data-bidra><span>Beskriv vinet</span><span>→</span></button><div class="bidra" id="bidra" hidden>${formulär(FTYP[i])}</div>`;
+ else smak=`<div class="p-text">Saknar smakbeskrivning hos Systembolaget.</div><div class="wine-entry-meta">Har du smakat det? Beskriv det gärna här.</div><button type="button" class="p-skicka p-beskriv" data-bidra><span>Beskriv vinet</span><span>→</span></button><div class="bidra" id="bidra" hidden>${formulär(FTYP[i])}</div>`;
+ const rad=(j,öppen)=>{const w=V[j];
+  const ny=ärNy(j)?'<span class="wine-entry-badge">Nyhet</span>':'';
+  const m=[w[6],w[8]||'Ingen årgång',kr(w[3]),w[12]].filter(Boolean).map((x,k)=>k===0&&w[6]?esc(x):esc(String(x)).replace(/ /g,'\u00a0')).join(' · ');
+  const huvud=`<div class="wine-entry-body"><div class="wine-entry-top"><span class="wine-entry-title">${esc(w[0])}${ny}</span></div>${w[1]?`<div class="wine-entry-sub">${esc(w[1])}</div>`:''}<div class="wine-entry-meta">${m}</div></div>`;
+  if(!öppen)return `<a href="#" class="wine-entry p-rad" data-i="${j}">${huvud}</a>`;
+  return `<div class="wine-entry p-vald">${huvud}
+   <div class="wine-entry-meta p-lankar"><a href="https://www.systembolaget.se/produkt/vin/${slug(w[0])}-${w[10]}/" target="_blank" rel="noopener">Systembolaget ↗</a> · <a href="https://www.google.com/search?q=${encodeURIComponent(namn(j)+' '+(w[8]||'')+' recension')}" target="_blank" rel="noopener">Recensioner ↗</a></div>
+   <div class="p-smak">${smak}</div></div>`};
+ const övriga=prod.filter(j=>j!==i);
+ body.innerHTML=`<div class="prod-head"><div class="prod-name">${esc(prodn)}</div>
+   <div class="prod-meta">${[PP?esc(PP[1]):'',(övriga.length+1)<alla.length?((övriga.length+1)+' av '+alla.length+' viner'):(alla.length+(alla.length===1?' vin':' viner')),PP?`<a href="https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${PP[2]},${PP[3]}" target="_blank" rel="noopener">Gatuvy ↗</a>`:''].filter(Boolean).join(' · ')}</div></div>
+  ${rad(i,true)}${övriga.length?`<div class="section-label p-fler"><span class="sl-text">Fler från producenten</span></div>`:''}${övriga.map(j=>rad(j,false)).join('')}`;
+ öppna('wineCard');panel.scrollTop=0}
+function formulär(t){const st=STILAR[t]||[];return `<form class="contact-form p-form" data-form novalidate>
+ <textarea rows="3" required placeholder="Doft, smak och eftersmak"></textarea>
+ <div class="p-falt"><span>Lätt eller kraftigt</span><input type="range" min="0" max="100" value="${FORMKRAFT}" class="p-reglage" style="--bar:linear-gradient(90deg,${SKALA[t].join(',')})">
+  <div class="mat-ande"><span>Lätt & ungt</span><span>Kraftigt & moget</span></div></div>
+ ${st.length?`<div class="p-falt"><span>Kategori</span><div class="p-val">${st.map(x=>`<button type="button" data-stil>${x}</button>`).join('')}<button type="button" data-stil class="på">Vet inte</button></div></div>`:''}
+ <input type="text" placeholder="Ditt namn (frivilligt)">
+ <button type="submit" class="p-skicka"><span>Skicka beskrivning</span><span>→</span></button>
+ <div class="wine-entry-meta p-status"></div></form>`}
+body.addEventListener('click',e=>{const sv=e.target.closest('[data-stil]');if(sv){sv.parentElement.querySelectorAll('button').forEach(b=>b.classList.toggle('på',b===sv));return}const pp=e.target.closest('[data-prod]');if(pp){visaProd(+pp.dataset.prod);return}const a=e.target.closest('[data-i]');if(a){e.preventDefault();välj(+a.dataset.i,true);return}
+ const bk=e.target.closest('[data-bidra]');if(bk){bk.remove();const bd=document.getElementById('bidra');bd.hidden=false;bd.querySelector('textarea').focus({preventScroll:true})}});
+// Skickar beskrivningen till Web3Forms (samma nyckel som på världskartan). Mejlet har en rad att klistra in i besokare.xlsx.
+const WEB3FORMS_KEY='b9ff95d0-ada1-4724-86a2-7086e4eb0895';
+body.addEventListener('submit',e=>{e.preventDefault();const f=e.target,st=f.querySelector('.p-status');
+ const text=f.querySelector('textarea').value.trim();if(!text){st.textContent='Skriv några ord om smaken först.';return}
+ if(val<0)return;const v=V[val],kraft=f.querySelector('.p-reglage').value,kat=(f.querySelector('[data-stil].på')||{}).textContent||'',nm=f.querySelector('input[type=text]').value.trim();
+ const d=new Date(),datum=d.toLocaleDateString('sv-SE',{month:'short',year:'numeric'}).replace('.','');
+ const ren=x=>String(x).replace(/[\t\r\n]+/g,' ');
+ const rad=[v[10],namn(val),text,nm,datum,kraft,kat].map(ren).join('\t');
+ const msg=`Vin: ${namn(val)} (${v[10]})\nBeskrivning: ${text}\nLätt eller kraftigt (0-100): ${kraft}\nKategori: ${kat}\nNamn: ${nm||'(inget)'}\n\nGodkänn: kopiera raden nedan och klistra in den som en ny rad i besokare.xlsx.\n\n${rad}`;
+ const knapp=f.querySelector('[type=submit]');knapp.disabled=true;st.textContent='Skickar...';
+ fetch('https://api.web3forms.com/submit',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+  body:JSON.stringify({access_key:WEB3FORMS_KEY,subject:'Vinografi: ny smakbeskrivning',from_name:'Vinografi smaklandskap',message:msg})})
+  .then(r=>r.json()).then(j=>{if(!j.success)throw 0;f.innerHTML='<div class="p-text">Tack! Din beskrivning syns här när vi har läst den.</div>'})
+  .catch(()=>{knapp.disabled=false;st.textContent='Det gick inte att skicka. Försök igen.'})});
+document.getElementById('wineClose').onclick=()=>avmarkera();
+let PROD={},PRODLÄGE=false;
+function visaProd(i){const set=PROD[V[i][0]].filter(synlig);REL=new Set(set);PRODLÄGE=true;
+ const xs=set.flatMap(j=>[BB[j][0],BB[j][2]]),ys=set.flatMap(j=>[BB[j][1],BB[j][3]]),a=Math.min(...xs),b=Math.max(...xs),e=Math.min(...ys),f=Math.max(...ys);
+ centrera((a+b)/2,(e+f)/2,(b-a)*1.3+(FORM?0:8),(f-e)*1.3+(FORM?0:8),BAS*(FORM?400:13));rita()}
+function avmarkera(){PRODLÄGE=false;val=-1;REL=null;panel.classList.remove('open');rita()}
+function välj(i,centr){val=i;REL=new Set([i,...PROD[pk(i)].filter(synlig)]);visaVin(i);
+ if(centr){const xs=[i].flatMap(j=>[BB[j][0],BB[j][2]]),ys=[i].flatMap(j=>[BB[j][1],BB[j][3]]),a=Math.min(...xs),b=Math.max(...xs),e=Math.min(...ys),f=Math.max(...ys);
+  centrera((a+b)/2,(e+f)/2,Math.max((b-a)*8,1e-6)+(FORM?0:30),Math.max((f-e)*8,1e-6)+(FORM?0:30),BAS*(FORM?60:10));vy.s=Math.max(vy.s,BAS*2.2)}
+ rita()}
+
+// ---------- om kartan ----------
+function omKartan(){const prov=V.filter(v=>v[11]).length;
+ document.getElementById('aboutBody').innerHTML=`<p>Smaklandskapet är en karta där avstånd betyder smak i stället för kilometer. Lika viner ligger nära varandra.</p>
+ <p>Två tredjedelar av vinerna saknar smakbeskrivning. De är outforskade. Har du smakat ett av dem kan du beskriva det, så hamnar din notering på kartan.</p>
+ <h3>Så är kartan gjord</h3>
+ <div class="kv"><span>Egenskaper: </span>smaktext (väger tyngst), druvor, kategori, ursprung, alkohol och pris.</div>
+ <div class="kv"><span>Öar: </span>Systembolagets kategorier. Viner utan kategori får sina närmaste grannars.</div>
+ <div class="kv"><span>Placering: </span>UMAP lägger lika viner nära varandra. Öar med liknande druvor, aromer, sötma och kraft ligger nära varandra (MDS).</div>
+ <div class="kv"><span>Färg: </span>smaken från lätt till kraftigt, utläst ur smaktexten.</div>
+ <div class="kv"><span>Namn: </span>vanligaste arom bland provade viner i området.</div>
+ <p class="cite">Ett sätt att räkna ut likhet, inte det enda rätta. ${tal(V.length)} viner, ${tal(prov)} provade av Systembolaget. Uttag ${D.uttag}.</p>
+ ${kartläggare()}`}
+function kartläggare(){const n={};Object.values(BESÖK).flat().forEach(b=>{const k=b.namn||'Anonym';n[k]=(n[k]||0)+1});const r=Object.entries(n).sort((a,b)=>b[1]-a[1]);
+ return r.length?`<h3>Kartläggare</h3>${r.map(([k,c])=>`<div class="kv">${esc(k)} <span>· ${c} ${c===1?'beskrivning':'beskrivningar'}</span></div>`).join('')}`:''}
+document.getElementById('aboutBtn').onclick=e=>{e.preventDefault();omKartan();öppna('aboutCard')};
+document.getElementById('aboutClose').onclick=()=>document.getElementById('aboutCard').classList.remove('open');
+
+// ---------- sök och slump ----------
+const sök=document.getElementById('searchInput'),sres=document.getElementById('searchResults');
+sök.addEventListener('input',()=>{const t=sök.value.trim().toLowerCase();if(t.length<2){sres.classList.remove('open');return}
+ const tr=[];for(let i=0;i<V.length&&tr.length<10;i++)if(synlig(i)&&(namn(i).toLowerCase().includes(t)||(V[i][16]||'').toLowerCase().includes(t)||(V[i][11]||'').toLowerCase().includes(t)))tr.push(i);
+ sres.innerHTML=tr.length?tr.map(j=>`<div class="search-result" data-i="${j}"><span class="sr-label">${esc(namn(j))}</span><span class="sr-type">${status(j)==='okänd'?'Outforskat':kr(V[j][3])}</span></div>`).join(''):'<div class="search-empty">Inga träffar</div>';sres.classList.add('open')});
+sres.addEventListener('click',e=>{const r=e.target.closest('[data-i]');if(r){sres.classList.remove('open');välj(+r.dataset.i,true)}});
+document.getElementById('randomBtn').onclick=e=>{e.preventDefault();
+ const kand=[];for(let i=0;i<V.length;i++)if(synlig(i)&&status(i)==='okänd')kand.push(i);if(!kand.length)return;
+ let pool=kand;if(val>=0){const[x,y]=G[val];pool=kand.map(i=>[i,(G[i][0]-x)**2+(G[i][1]-y)**2]).sort((a,b)=>a[1]-b[1]).slice(0,40).map(a=>a[0])}
+ välj(pool[Math.floor(Math.random()*pool.length)],true)};
+document.getElementById('lageRow').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b||b.dataset.l===läge)return;
+ document.querySelectorAll('#lageRow .analys-pill').forEach(x=>x.classList.toggle('active',x===b));sättLäge(b.dataset.l);anpassa();if(val>=0)välj(val,true);else rita()});
+
+// ---------- panorera, zooma, peka ----------
+const pek=new Map();let flyttat=false,nyp=0;
+kart.addEventListener('pointerdown',e=>{kart.setPointerCapture(e.pointerId);pek.set(e.pointerId,[e.clientX,e.clientY]);flyttat=false;kart.classList.add('drag');if(pek.size===2){const[a,b]=[...pek.values()];nyp=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+kart.addEventListener('pointermove',e=>{const r=kart.getBoundingClientRect();MUS=[e.clientX-r.left,e.clientY-r.top];
+ if(!pek.has(e.pointerId)){hover=träff(MUS[0],MUS[1]);rita();return}
+ const p=pek.get(e.pointerId),dx=e.clientX-p[0],dy=e.clientY-p[1];
+ if(pek.size===1){if(Math.abs(dx)+Math.abs(dy)>2)flyttat=true;vy.x-=dx/vy.s;vy.y-=dy/vy.s}
+ pek.set(e.pointerId,[e.clientX,e.clientY]);
+ if(pek.size===2){const[a,b]=[...pek.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(nyp)zoom(d/nyp,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);nyp=d;flyttat=true}
+ rita()});
+kart.addEventListener('pointerup',e=>{if(pek.size===1&&!flyttat){const i=träff(MUS[0],MUS[1]);if(i>=0&&i!==val)välj(i,false);else if(val>=0)avmarkera()}pek.delete(e.pointerId);if(!pek.size)kart.classList.remove('drag');nyp=0});
+kart.addEventListener('pointercancel',e=>pek.delete(e.pointerId));
+kart.addEventListener('pointerleave',()=>{if(hover>=0){hover=-1;rita()}});
+kart.addEventListener('wheel',e=>{e.preventDefault();const r=kart.getBoundingClientRect();zoom(Math.exp(-e.deltaY*.0015),e.clientX-r.left,e.clientY-r.top);rita()},{passive:false});
+document.getElementById('zoomIn').onclick=()=>{zoom(1.6,W/2,H/2);rita()};
+document.getElementById('zoomOut').onclick=()=>{zoom(1/1.6,W/2,H/2);rita()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&val>=0)avmarkera()});
+function zoom(f,mx,my){const wx=(mx-W/2)/vy.s+vy.x,wy=(my-H/2)/vy.s+vy.y;vy.s=Math.min(BAS*(FORM?600:50),Math.max(BAS*.5,vy.s*f));vy.x=wx-(mx-W/2)/vy.s;vy.y=wy-(my-H/2)/vy.s}
+function träff(mx,my){if(!D)return -1;
+ if(FORM){const wx=(mx-W/2)/vy.s+vy.x,wy=(my-H/2)/vy.s+vy.y;ctx.save();ctx.setTransform(DPR*vy.s,0,0,DPR*vy.s,DPR*(W/2-vy.x*vy.s),DPR*(H/2-vy.y*vy.s));let hit=-1;
+  for(let i=0;i<V.length;i++){const b=BB[i];if(wx<b[0]||wx>b[2]||wy<b[1]||wy>b[3]||!synlig(i))continue;if(ctx.isPointInPath(FORM[i],mx*DPR,my*DPR)){hit=i;break}}ctx.restore();return hit}
+ const x=Math.round((mx-W/2)/vy.s+vy.x),y=Math.round((my-H/2)/vy.s+vy.y),i=ruta.get(x*4096+y);return i!==undefined&&synlig(i)?i:-1}
+
+// ---------- mobil ----------
+const PANELER=['asideFilter','asideLager','wineCard','aboutCard'];
+function mobilÖppna(id){if(id==='wineCard'&&val<0)id='';PANELER.forEach(p=>document.getElementById(p).classList.toggle('open',p===id&&!document.getElementById(p).classList.contains('open')));
+ document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',document.getElementById(b.dataset.tab).classList.contains('open')));
+ if(id==='aboutCard')omKartan()}
+document.querySelectorAll('.tab-btn').forEach(b=>b.onclick=()=>mobilÖppna(b.dataset.tab));
+document.querySelectorAll('[data-stang]').forEach(b=>b.onclick=()=>{b.closest('aside').classList.remove('open');document.querySelectorAll('.tab-btn').forEach(t=>t.classList.remove('active'))});
+document.getElementById('searchToggleM').onclick=()=>{const m=document.getElementById('mobileSearchBar');m.classList.toggle('open');document.getElementById('searchToggleM').classList.toggle('active');if(m.classList.contains('open'))document.getElementById('searchInputM').focus()};
+document.getElementById('randomBtnM').onclick=e=>{e.preventDefault();document.getElementById('randomBtn').click()};
+document.getElementById('aboutBtnM').onclick=e=>{e.preventDefault();mobilÖppna('aboutCard')};
+const sökM=document.getElementById('searchInputM'),sresM=document.getElementById('searchResultsM');
+sökM.addEventListener('input',()=>{sök.value=sökM.value;sök.dispatchEvent(new Event('input'));sresM.innerHTML=sres.innerHTML;sresM.classList.toggle('open',sres.classList.contains('open'));sres.classList.remove('open')});
+sresM.addEventListener('click',e=>{const r=e.target.closest('[data-i]');if(r){sresM.classList.remove('open');document.getElementById('mobileSearchBar').classList.remove('open');document.getElementById('searchToggleM').classList.remove('active');välj(+r.dataset.i,true)}});
+new ResizeObserver(storlek).observe(kart);
+Promise.all([fetch('landskap.json').then(r=>r.json()),fetch('besokare.json').then(r=>r.ok?r.json():{}).catch(()=>({}))]).then(([d,b])=>{BESÖK=b||{};
+ D=d;V=d.viner;
+ AROM=V.map(v=>{const t=(v[11]||'').toLowerCase();if(!t.includes('inslag av'))return '';const a=t.split('inslag av')[1].split('.')[0].split(/,| och /).map(x=>x.trim()).filter(Boolean).slice(0,2).join(', ');return a?a[0].toUpperCase()+a.slice(1):''});
+PROD={};V.forEach((v,i)=>{const p=pk(i);(PROD[p]=PROD[p]||[]).push(i)});
+ KART=V.map((v,i)=>!v[11]&&BESÖK[v[10]]||null);
+ const ÖN=i=>D.lagen.lika.falt[D.lagen.lika.cl[i]]?.t||'';
+ FTYP=V.map((v,i)=>v[2]!==3?v[2]:(v[7]==='Rosé'||ÖN(i)==='ROSÉ MOUSSERANDE')?2:(v[7]==='Rött'||ÖN(i)==='RÖTT MOUSSERANDE')?0:3);
+ FÄC=V.map((v,i)=>färg(FTYP[i],v[11]||KART[i]?v[13]:Math.round(v[13]*.6+20),true));FÄ=FÄC.map(css);DIM=FÄC.map(c=>css(mix(c,[255,255,255],.62)));LJUS=FÄC.map(c=>css(mix(c,[255,255,255],.62)));
+ byggFilter();sättLäge('lika');document.getElementById('laddar').remove();storlek();anpassa();statistik();rita()})
+ .catch(e=>{document.getElementById('laddar').textContent='Kunde inte ladda datan.';console.error(e)});
+}
+</script>
+</body>
+
+</html>
