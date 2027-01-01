@@ -1,6 +1,6 @@
-## 🍷 4 nya producenter väntar på att googlas
+## 🍷 22 nya producenter väntar på att googlas
 
-*Listan ändrades senast 2026-12-31. Hemsidan uppdateras automatiskt varje natt.*
+*Listan ändrades senast 2027-01-01. Hemsidan uppdateras automatiskt varje natt.*
 
 ### Så här gör du
 1. Klicka på **att_googla.xlsx** här ovanför och sedan på nedladdningsknappen (pil nedåt, "Download raw file").
