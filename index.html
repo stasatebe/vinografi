@@ -553,8 +553,8 @@
             <a class="analys-pill" id="tillSmak" href="/smaklandskap/">Smaklandskap</a>
           </div>
           <div class="layer-row" id="analysModeRow">
-            <button class="analys-pill active" data-mode="producenter">Producenter</button>
-            <button class="analys-pill" data-mode="vintyp">Vintyp</button>
+            <button class="analys-pill" data-mode="producenter">Producenter</button>
+            <button class="analys-pill active" data-mode="vintyp">Vintyp</button>
             <button class="analys-pill" data-mode="forsaljning">Försäljning</button>
             <button class="analys-pill" data-mode="rutor">Rutor</button>
           </div>
@@ -754,7 +754,7 @@ let VINT_MIN = VINTAGE_MIN, VINT_MAX = VINTAGE_MAX;
 let INCLUDE_NO_VINTAGE = true;
 let DISCOUNT_MIN = 0, DISCOUNT_MAX = DISCOUNT_BOUND_MAX;
 let CURRENT_FILTERED = [];
-let ANALYS_UNLOCKED = true, ANALYS_MODE = 'producenter', RUTOR_BY = 'typ';
+let ANALYS_UNLOCKED = true, ANALYS_MODE = 'vintyp', RUTOR_BY = 'typ';
 let LITERS_CACHE = new Map();
 let GRID_DOMINANT = [], GRID_READY = false;
 let markerByName = new Map();
@@ -1039,13 +1039,15 @@ function vtTyp(w) {
   const i = VT_TYPER.indexOf(w.kategori);
   return [i >= 0 ? i : 5, 50];
 }
+// Utzoomat: färgen för den typ producenten gör mest av, i medeltonen av de vinerna
 function vtDominant(vis) {
-  const n = [0, 0, 0, 0, 0, 0];
-  vis.forEach(w => n[vtTyp(w)[0]]++);
-  return vtFarg(n.indexOf(Math.max(...n)), 50);
+  const n = [0, 0, 0, 0, 0, 0], sum = [0, 0, 0, 0, 0, 0];
+  vis.forEach(w => { const [t, k] = vtTyp(w); n[t]++; sum[t] += k; });
+  const t = n.indexOf(Math.max(...n));
+  return vtFarg(t, n[t] ? sum[t] / n[t] : 50);
 }
 function vtKlaser() { return ANALYS_MODE === 'vintyp' && map.getZoom() >= VT_KLASE_ZOOM; }
-function vtPrick() { return Math.max(2.6, Math.min(4.2, 2.6 + (map.getZoom() - VT_KLASE_ZOOM) * 0.4)); }
+function vtPrick() { return 1.33 * Math.max(2.6, Math.min(4.2, 2.6 + (map.getZoom() - VT_KLASE_ZOOM) * 0.4)); }
 function vtKlaseRadie(n) { const r = vtPrick(); return r * 1.15 * Math.sqrt(Math.max(0, n - 1)) + r; }
 map.createPane('vtPane'); map.getPane('vtPane').style.zIndex = 399; map.getPane('vtPane').style.pointerEvents = 'none';
 const vtRenderer = L.canvas({ pane: 'vtPane', padding: 0.5 });
@@ -1094,10 +1096,10 @@ function markerStyle(p) {
       if (visNew) return { radius: R + 2, weight: 1, color: '#FAF9F5', opacity: 0.8, fillOpacity: 0 };
       return { radius: R, weight: 0, opacity: 0, fillOpacity: 0 };
     }
-    const f = vtDominant(vis);
-    if (glod) return { radius: base + 2, weight: 7, color: '#FF2E2E', opacity: 0.45, fillColor: f, fillOpacity: 1 };
-    if (visNew) return { radius: base + 2, weight: 2, color: '#FAF9F5', opacity: 1, fillColor: f, fillOpacity: 1 };
-    return { radius: base, weight: 0.5, color: '#FFFFFF', opacity: 0.9, fillColor: f, fillOpacity: 1 };
+    const f = vtDominant(vis), vb = base + 0.75;
+    if (glod) return { radius: vb + 2, weight: 7, color: '#FF2E2E', opacity: 0.45, fillColor: f, fillOpacity: 1 };
+    if (visNew) return { radius: vb + 2, weight: 2, color: '#FAF9F5', opacity: 1, fillColor: f, fillOpacity: 1 };
+    return { radius: vb, weight: 0.5, color: '#FFFFFF', opacity: 0.9, fillColor: f, fillOpacity: 1 };
   }
   if (SECRET_UNLOCKED && p && visSale.length) {
     const visMaxPct = Math.max(0, ...visSale.map(w => exactSalePct(w)));
@@ -1958,7 +1960,7 @@ function updateAnalysLegend() {
   if (!el) return;
   if (!ANALYS_UNLOCKED || ANALYS_MODE === 'producenter') { el.innerHTML = ''; return; }
   if (ANALYS_MODE === 'vintyp') {
-    el.innerHTML = 'Samma färger som i smaklandskapet: ljus = lätt, mörk = kraftig. Utzoomat visar pricken vad producenten gör mest av. Zooma in för att se varje vin.' +
+    el.innerHTML = 'Samma färger som i smaklandskapet: ljus = lätt, mörk = kraftig. Utzoomat visar pricken den vintyp producenten gör mest av, i vinernas medelton. Zooma in för att se varje vin.' +
       '<div class="vt-legend">' + VT_NAMN.map((n, t) => '<div><span class="vt-skala">' +
         [0, 25, 50, 75, 100].map(k => '<i style="background:' + vtFarg(t, k) + '"></i>').join('') + '</span><span>' + n + '</span></div>').join('') + '</div>';
     return;
