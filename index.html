@@ -210,6 +210,11 @@
   .wine-thumb{width:36px;height:36px;object-fit:contain;flex-shrink:0;background:var(--bg);border:1px solid var(--line);}
   .wine-entry-body{flex:1;min-width:0;}
   .wine-entry-top{display:flex;align-items:baseline;justify-content:space-between;gap:calc(var(--unit)*1);}
+  .vt-prick{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;}
+  .vt-legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;}
+  .vt-legend>div{display:flex;align-items:center;gap:6px;}
+  .vt-skala{display:inline-flex;}
+  .vt-skala i{width:8px;height:8px;border-radius:50%;margin-right:2px;display:inline-block;}
   .wine-entry-title{font-weight:500;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .wine-entry-arrow{color:var(--ink-soft);flex-shrink:0;}
   .wine-entry-sub{font-size:12px;color:var(--ink-soft);margin-top:1px;}
@@ -349,6 +354,7 @@
   .analys-pill,.layer-pill{font-size:var(--fs);font-weight:400;border-bottom:none;padding:0;}
   .analys-pill.active,.layer-pill.active{font-weight:400;text-decoration:underline;text-underline-offset:3px;}
   a.analys-pill{text-decoration:none;}
+  #analysModeRow{gap:16px;}
   a.analys-pill:hover{color:var(--ink);text-decoration:underline;text-underline-offset:3px;}
   .analys-legend{font-size:var(--fs);}
   /* Märken i vinlistan: svarta i stället för blå */
@@ -548,6 +554,7 @@
           </div>
           <div class="layer-row" id="analysModeRow">
             <button class="analys-pill active" data-mode="producenter">Producenter</button>
+            <button class="analys-pill" data-mode="vintyp">Vintyp</button>
             <button class="analys-pill" data-mode="forsaljning">Försäljning</button>
             <button class="analys-pill" data-mode="rutor">Rutor</button>
           </div>
@@ -994,6 +1001,83 @@ function mobileDotRadius() {
   const z = (typeof map !== 'undefined' && map.getZoom) ? map.getZoom() : 4;
   return Math.max(2.5, Math.min(6, 2.5 + (z - 4) * 0.9));
 }
+// ---------------- VINTYP: smaklandskapets färger ----------------
+// Samma färgskalor som i smaklandskapet: ljus = lätt, mörk = kraftig.
+const VT_SKALA = [
+  ['#BE4E68', '#962038', '#6E1423', '#521019', '#43170F'],
+  ['#DCE09E', '#E6D27C', '#DAB552', '#C4902F'],
+  ['#F8CDBA', '#F09A7A', '#DE6C56'],
+  ['#F6F2D8', '#F1E9B6', '#E4D28E', '#D3B462'],
+  ['#C99A5C', '#8A5A2B', '#56291A'],
+  ['#DAD6CA', '#A9A392', '#6F6A5C']];
+const VT_TYPER = ['Rött vin', 'Vitt vin', 'Rosévin', 'Mousserande vin', 'Starkvin', 'Övrigt'];
+const VT_NAMN = ['Rött', 'Vitt', 'Rosé', 'Mousserande', 'Starkvin', 'Övrigt'];
+const VT_KLASE_ZOOM = 8;   // från den här zoomen delar prickarna upp sig i klasar, ett vin per prick
+function vtFarg(t, k) {
+  const sk = VT_SKALA[t].map(h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)));
+  const q = Math.min(0.999, Math.max(0, k / 100)) * (sk.length - 1), i = Math.floor(q), f = q - i;
+  return '#' + sk[i].map((v, j) => Math.round(v + (sk[i + 1][j] - v) * f).toString(16).padStart(2, '0')).join('');
+}
+// Varje vins typ och ton hämtas från smaklandskapet. Viner som inte finns där får mellantonen för sin typ.
+let VT_LANDSKAP = null, VT_LADDAR = false;
+function vtLaddaLandskap() {
+  if (VT_LANDSKAP || VT_LADDAR) return;
+  VT_LADDAR = true;
+  fetch('/smaklandskap/landskap.json').then(r => r.json()).then(d => {
+    const m = new Map();
+    d.viner.forEach(v => {
+      const t = v[2] !== 3 ? v[2] : v[7] === 'Rosé' ? 2 : v[7] === 'Rött' ? 0 : 3;
+      m.set(String(v[10]), [t, v[11] ? v[13] : Math.round(v[13] * 0.6 + 20)]);
+    });
+    VT_LANDSKAP = m;
+    if (ANALYS_MODE === 'vintyp') vtUppdatera();
+  }).catch(() => { VT_LADDAR = false; });
+}
+function vtTyp(w) {
+  const l = VT_LANDSKAP && VT_LANDSKAP.get(String(w.varunr));
+  if (l) return l;
+  const i = VT_TYPER.indexOf(w.kategori);
+  return [i >= 0 ? i : 5, 50];
+}
+function vtDominant(vis) {
+  const n = [0, 0, 0, 0, 0, 0];
+  vis.forEach(w => n[vtTyp(w)[0]]++);
+  return vtFarg(n.indexOf(Math.max(...n)), 50);
+}
+function vtKlaser() { return ANALYS_MODE === 'vintyp' && map.getZoom() >= VT_KLASE_ZOOM; }
+function vtPrick() { return Math.max(2.6, Math.min(4.2, 2.6 + (map.getZoom() - VT_KLASE_ZOOM) * 0.4)); }
+function vtKlaseRadie(n) { const r = vtPrick(); return r * 1.15 * Math.sqrt(Math.max(0, n - 1)) + r; }
+map.createPane('vtPane'); map.getPane('vtPane').style.zIndex = 399; map.getPane('vtPane').style.pointerEvents = 'none';
+const vtRenderer = L.canvas({ pane: 'vtPane', padding: 0.5 });
+const vtLager = L.layerGroup().addTo(map);
+function vtRitaKlaser() {
+  vtLager.clearLayers();
+  if (!vtKlaser()) return;
+  const b = map.getBounds().pad(0.3), r = vtPrick(), steg = r * 1.15;
+  markerByName.forEach((m, p) => {
+    if (!b.contains([p.lat, p.lon])) return;
+    const vis = (p.wines || []).filter(wineMatchesFilters);
+    if (!vis.length) return;
+    const typ = vis.map(vtTyp), n = [0, 0, 0, 0, 0, 0];
+    typ.forEach(t => n[t[0]]++);
+    // Vanligaste typen i mitten, sedan från ljus till mörk
+    const ordning = typ.map((t, j) => j).sort((a, c) => (n[typ[c][0]] - n[typ[a][0]]) || (typ[a][0] - typ[c][0]) || (typ[a][1] - typ[c][1]));
+    const c = map.latLngToLayerPoint([p.lat, p.lon]);
+    ordning.forEach((j, i) => {
+      const rr = steg * Math.sqrt(i), a = i * 2.39996;
+      const ll = map.layerPointToLatLng([c.x + rr * Math.cos(a), c.y + rr * Math.sin(a)]);
+      vtLager.addLayer(L.circleMarker(ll, { renderer: vtRenderer, interactive: false, radius: r, weight: 0.5, color: '#FFFFFF', opacity: 0.9, fillColor: vtFarg(typ[j][0], typ[j][1]), fillOpacity: 1 }));
+    });
+  });
+}
+function vtUppdatera() {
+  markerByName.forEach((m, p) => m.setStyle(p === selectedProducer ? selectedMarkerStyle(p) : markerStyle(p)));
+  vtRitaKlaser();
+  if (selectedProducer) showSelRing(selectedProducer);
+}
+map.on('zoomend', () => { if (ANALYS_MODE === 'vintyp') vtUppdatera(); });
+map.on('moveend', () => { if (vtKlaser()) vtRitaKlaser(); });
+
 function markerStyle(p) {
   const base = IS_MOBILE ? mobileDotRadius() : 4;
   let fillColor = '#1E1E19';
@@ -1001,6 +1085,20 @@ function markerStyle(p) {
   const vis = p ? (p.wines || []).filter(wineMatchesFilters) : [];
   const visSale = vis.filter(w => w.extrapris);
   const visNew = vis.some(w => isNewRelease(w));
+  if (ANALYS_MODE === 'vintyp' && p) {
+    const glod = SECRET_UNLOCKED && visSale.some(isRecentlyReduced);
+    if (vtKlaser()) {
+      // Inzoomat ritas vinerna som en klase i ett eget lager. Själva pricken blir osynlig men klickbar över hela klasen.
+      const R = vtKlaseRadie(vis.length);
+      if (glod) return { radius: R + 2, weight: 5, color: '#FF2E2E', opacity: 0.45, fillOpacity: 0 };
+      if (visNew) return { radius: R + 2, weight: 1, color: '#FAF9F5', opacity: 0.8, fillOpacity: 0 };
+      return { radius: R, weight: 0, opacity: 0, fillOpacity: 0 };
+    }
+    const f = vtDominant(vis);
+    if (glod) return { radius: base + 2, weight: 7, color: '#FF2E2E', opacity: 0.45, fillColor: f, fillOpacity: 1 };
+    if (visNew) return { radius: base + 2, weight: 2, color: '#FAF9F5', opacity: 1, fillColor: f, fillOpacity: 1 };
+    return { radius: base, weight: 0.5, color: '#FFFFFF', opacity: 0.9, fillColor: f, fillOpacity: 1 };
+  }
   if (SECRET_UNLOCKED && p && visSale.length) {
     const visMaxPct = Math.max(0, ...visSale.map(w => exactSalePct(w)));
     const t = DISCOUNT_BOUND_MAX > 0 ? Math.min(1, visMaxPct / DISCOUNT_BOUND_MAX) : 0;
@@ -1083,7 +1181,8 @@ function wineEntry(w) {
   let html = '<' + tag + ' class="wine-entry' + (showSale ? ' has-sale' : '') + (w.slut ? ' is-out' : '') + '"' + linkAttrs + '>';
   html += thumb;
   html += '<div class="wine-entry-body">';
-  html += '<div class="wine-entry-top"><span class="wine-entry-title">' + escapeHtml(w.namn) + badge + reducedBadge + saleBadge + '</span></div>';
+  const vtPrickHtml = ANALYS_MODE === 'vintyp' ? '<span class="vt-prick" style="background:' + vtFarg(...vtTyp(w)) + '"></span>' : '';
+  html += '<div class="wine-entry-top"><span class="wine-entry-title">' + vtPrickHtml + escapeHtml(w.namn) + badge + reducedBadge + saleBadge + '</span></div>';
   if (w.namn2) html += '<div class="wine-entry-sub">' + escapeHtml(w.namn2) + '</div>';
   // Bryt inte mitt i "149 kr" eller "Tillfälligt sortiment" (druvlistan får brytas)
   const metaHtml = meta.map((m, i) => (i === 0 && w.druvor) ? escapeHtml(m) : escapeHtml(String(m)).replace(/ /g, '\u00a0')).join(' \u00b7 ');
@@ -1520,6 +1619,9 @@ function render() {
   document.getElementById('mapStats').innerHTML =
     '<b>' + fmtNum(CURRENT_FILTERED.length) + '</b> producenter \u00b7 <b>' + fmtNum(wineTotal) + '</b> viner';
 
+  if (ANALYS_MODE === 'vintyp') vtLaddaLandskap();
+  vtRitaKlaser();
+
   updateExploreCaption();
   updateAnalys();
 }
@@ -1750,8 +1852,9 @@ function producerLiters(p) {
 function saleRadius(L) { return Math.min(62, 2.5 + Math.sqrt(L) * 0.02); }
 const HAS_SALES = PRODUCERS.some(p => (p.wines || []).some(w => w.liter != null));
 
-const TYPE_COLORS = { 'Rött vin': '#6E1423', 'Vitt vin': '#E6D27C', 'Rosévin': '#F09A7A', 'Mousserande vin': '#F3EDC0', 'Övrigt': '#9A988C' };
-const TYPE_LABELS = { 'Rött vin': 'Rött', 'Vitt vin': 'Vitt', 'Rosévin': 'Rosé', 'Mousserande vin': 'Mousserande', 'Övrigt': 'Övrigt' };
+// Vintypernas färger är mellantonen i smaklandskapets skalor
+const TYPE_COLORS = Object.fromEntries(VT_TYPER.map((k, t) => [k, vtFarg(t, 50)]));
+const TYPE_LABELS = Object.fromEntries(VT_TYPER.map((k, t) => [k, VT_NAMN[t]]));
 function typeKey(k) { return TYPE_COLORS[k] && k !== 'Övrigt' ? k : 'Övrigt'; }
 function splitGrapes(s) { return s ? String(s).split(/,\s*/).map(x => x.trim()).filter(Boolean) : []; }
 
@@ -1763,8 +1866,9 @@ const GRAPE_COLOR = (() => {
     o.n++; if (w.kategori === 'Rött vin') o.red++; else if (w.kategori === 'Vitt vin') o.white++;
     st.set(g, o);
   })));
-  const reds = ['#6E1423', '#B0172A', '#E04B4B', '#7E2E5C', '#C2603F', '#43101B', '#D88093', '#9A3D2E', '#5C2A3F', '#F08E7A'];
-  const greens = ['#E6D27C', '#A9BA3B', '#6E8E2A', '#D4A62A', '#C9DB8A', '#8FAE6B', '#4F6B22', '#EFE3A4', '#B8962E', '#DCE2B0'];
+  // Egna färger som inte är desamma som vintypernas, så att lägena inte förväxlas
+  const reds = ['#8C2F6B', '#C8323F', '#5B3A8C', '#E0704F', '#B85C9E', '#7A1F2B', '#D98CB3', '#4B2A5E', '#A4493D', '#F2A0A0'];
+  const greens = ['#8FAE2A', '#4F7A3A', '#C9A227', '#A8CBB0', '#5E8F7E', '#D6E08A', '#3E5E2A', '#E8C27A', '#7FA8A0', '#B3B86A'];
   const sorted = [...st.entries()].sort((a, b) => b[1].n - a[1].n);
   const out = new Map(); let ri = 0, gi = 0;
   sorted.forEach(([g, o]) => {
@@ -1853,6 +1957,12 @@ function updateAnalysLegend() {
   const el = document.getElementById('analysLegend');
   if (!el) return;
   if (!ANALYS_UNLOCKED || ANALYS_MODE === 'producenter') { el.innerHTML = ''; return; }
+  if (ANALYS_MODE === 'vintyp') {
+    el.innerHTML = 'Samma färger som i smaklandskapet: ljus = lätt, mörk = kraftig. Utzoomat visar pricken vad producenten gör mest av. Zooma in för att se varje vin.' +
+      '<div class="vt-legend">' + VT_NAMN.map((n, t) => '<div><span class="vt-skala">' +
+        [0, 25, 50, 75, 100].map(k => '<i style="background:' + vtFarg(t, k) + '"></i>').join('') + '</span><span>' + n + '</span></div>').join('') + '</div>';
+    return;
+  }
   if (ANALYS_MODE === 'forsaljning') {
     if (!HAS_SALES) { el.innerHTML = 'Försäljningsdata saknas. Ladda upp Systembolagets artikellista till data/forsaljning/.'; return; }
     const yr = DATA_INFO.forsaljningsar || '';
